@@ -26,7 +26,52 @@
     .console-panel{margin-top:17px;border:1px solid #272c47;border-radius:13px;overflow:hidden;background:#1a1e31;box-shadow:0 13px 30px #1d24441f}.console-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #2b304a}.console-title{display:flex;align-items:center;gap:8px;color:#e4e6f4;font-size:11px;font-weight:700}.console-title svg{width:14px;height:14px;color:#989aff}.console-tools{display:flex;align-items:center;gap:12px}.console-copy{display:inline-flex;align-items:center;gap:6px;height:27px;padding:0 9px;border:1px solid #383e5d;border-radius:6px;color:#c6cbe0;background:#222741;font-size:10px;font-weight:650}.console-copy:hover:not(:disabled){border-color:#7779dc;color:#fff;background:#30345a}.console-copy:disabled{cursor:not-allowed;opacity:.5}.console-copy svg{width:13px;height:13px}.console-dots{display:flex;gap:5px}.console-dots i{display:block;width:6px;height:6px;border-radius:50%;background:#4c526b}.console-dots i:first-child{background:#f29a75}.console-dots i:nth-child(2){background:#e5c46c}
     .console-panel [role="status"]{min-height:16px;margin:0;padding:10px 16px 0;color:#64d6a9;font-size:10px;font-weight:650}.console-panel pre{max-height:190px;min-height:66px;margin:0;padding:7px 16px 15px;overflow:auto;color:#aeb5cd;white-space:pre-wrap;font:10px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace}.console-panel .console-empty{color:#aeb5cd}
     /* 页面切换只隐藏非活动视图，避免重载打断尚未保存的用例编辑。 */
-    .page-view[hidden]{display:none!important}.section-page{min-height:360px;padding:26px}.section-page h2{margin:0;color:var(--ink);font-size:20px}.section-page p{color:var(--muted);font-size:12px;line-height:1.7}.section-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.report-empty{display:grid;min-height:250px;place-content:center;justify-items:center;border:1px dashed #dfe2ea;border-radius:12px;background:#fafbfe;text-align:center}.report-empty svg{width:34px;height:34px;color:var(--accent)}.report-empty h3{margin:12px 0 0;color:#454d61;font-size:14px}.report-empty p{max-width:390px;margin:7px 0 14px}.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.setting-card{padding:17px;border:1px solid var(--line);border-radius:11px;background:#fbfcfe}.setting-card h3{margin:0 0 6px;color:#454d61;font-size:13px}.setting-card p{margin:0}.setting-card code{color:#6264c8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.environment-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px;padding:17px;border:1px solid var(--line);border-radius:11px;background:#fff}.environment-field{display:grid;gap:6px}.environment-field.wide{grid-column:1/-1}.environment-field label{color:#687287;font-size:11px;font-weight:700}.environment-field input{height:34px;padding:0 9px;border:1px solid var(--line);border-radius:7px;outline:0;color:var(--ink);font-size:11px}.environment-field input:focus{border-color:#aaaaf1;box-shadow:0 0 0 3px #5b5ce217}.environment-check{display:flex;align-items:center;gap:7px;color:#687287;font-size:11px}.environment-check input{accent-color:var(--accent)}.environment-actions{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;padding-top:5px}.environment-status{color:var(--muted);font-size:11px}.environment-list-section{margin-top:17px}.environment-list-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.environment-list-head strong{color:#596175;font-size:11px}.environment-list-head span{color:var(--muted);font-size:10px}.environment-list{display:grid;gap:8px}.environment-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:#fbfcfe}.environment-row-main{min-width:0;flex:1}.environment-row-name{display:flex;align-items:center;gap:7px;color:#434c60;font-size:11px;font-weight:700}.environment-row-name .online-dot{flex:0 0 auto}.environment-row-url{margin-top:5px;overflow:hidden;color:var(--muted);font-size:10px;text-overflow:ellipsis;white-space:nowrap}.environment-row-status{flex:0 0 auto;color:var(--green);font-size:10px;font-weight:650}.environment-list-empty{padding:13px;border:1px dashed #dfe2ea;border-radius:9px;color:var(--muted);font-size:10px;text-align:center}
+    .page-view[hidden]{display:none!important}.section-page{min-height:360px;padding:26px}.section-page h2{margin:0;color:var(--ink);font-size:20px}.section-page p{color:var(--muted);font-size:12px;line-height:1.7}.section-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}.report-empty{display:grid;min-height:250px;place-content:center;justify-items:center;border:1px dashed #dfe2ea;border-radius:12px;background:#fafbfe;text-align:center}.report-empty svg{width:34px;height:34px;color:var(--accent)}.report-empty h3{margin:12px 0 0;color:#454d61;font-size:14px}.report-empty p{max-width:390px;margin:7px 0 14px}
+    /* 设置页直接呈现环境列表，执行上下文和运行指标留在其他页面。 */
+    .main:has(> [data-page="settings"]:not([hidden])) > :is(.topbar,.stats){display:none}
+    .section-page[data-page="settings"]{min-height:0}
+    .settings-heading{margin:0;color:var(--ink);font-size:22px;letter-spacing:-.02em}
+    .environment-list-section{border:1px solid var(--line);border-radius:11px;overflow:hidden}
+    .environment-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#f7f8fc}
+    .section-page .environment-list-head h2{font-size:13px}
+    .environment-list-head span,.section-page .environment-status{color:#596377;font-size:12px}
+    .environment-list{margin:0;padding:0;list-style:none}
+    .environment-row{display:flex;align-items:center;gap:14px;padding:14px 16px;border-top:1px solid var(--line)}
+    .environment-row-main{min-width:0;flex:1}
+    .environment-row-name{color:var(--ink);font-size:13px;font-weight:700;overflow-wrap:anywhere}
+    .environment-row-url{margin-top:5px;overflow:hidden;color:#596377;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+    .environment-row-status{flex:none;padding:3px 8px;border-radius:12px;color:#136e53;background:var(--green-soft);font-size:11px;font-weight:650}
+    .environment-row button,#newEnvironment{flex:none}
+    .environment-list-empty{padding:30px 16px;border-top:1px solid var(--line);color:#596377;font-size:12px;text-align:center}
+    .environment-status:empty{position:absolute;width:1px;height:1px;margin:0;overflow:hidden}
+    .environment-dialog button[hidden],.environment-dialog p[hidden]{display:none}
+    /* 原生弹窗限制背景交互；小屏表单改为单列，弹窗自身可滚动。 */
+    .environment-dialog{width:min(600px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--panel);box-shadow:0 24px 80px #161a2b40}
+    .environment-dialog::backdrop{background:#161a2b80}
+    .environment-dialog-head,.environment-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px}
+    .environment-dialog-head{border-bottom:1px solid var(--line)}
+    .environment-dialog-head h2{margin:0;font-size:18px}
+    .environment-dismiss{width:32px;height:32px;flex:none;border-radius:8px;color:#596175;background:transparent;font-size:21px}
+    .environment-dismiss:hover{background:var(--accent-soft);color:var(--accent)}
+    .environment-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0;margin:0;padding:20px;border:0}
+    .environment-field{display:grid;gap:6px}
+    .environment-field.wide,.environment-help{grid-column:1/-1}
+    .environment-field label,.environment-check{color:#596377;font-size:12px;font-weight:650}
+    .environment-field input{min-width:0;width:100%;height:36px;padding:0 9px;border:1px solid var(--line);border-radius:7px;color:var(--ink);font-size:12px}
+    .environment-field input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    .environment-field input[readonly]{background:#f7f8fc}
+    .environment-field input[readonly]::placeholder{color:transparent}
+    .environment-check{display:flex;align-items:center;gap:7px}
+    .environment-check input{accent-color:var(--accent)}
+    .environment-help{margin:0;color:#596377;font-size:12px;line-height:1.6}
+    .environment-actions{justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--line)}
+    #environmentDialogStatus{flex:1 0 100%;color:#a02e37}
+    @media(max-width:580px){
+      .environment-row{gap:8px;padding:12px}
+      .environment-row-status{padding:3px 6px}
+      .environment-row button{padding:0 8px}
+      .environment-form{grid-template-columns:1fr}
+    }
     /* 工作流以模块分组，编辑区和已保存工作流共处同一独立页面。 */
     .workflow-layout{display:grid;grid-template-columns:minmax(290px,.82fr) minmax(0,1.18fr);align-items:start;gap:16px}.workflow-editor,.workflow-library{padding:19px;border:1px solid var(--line);border-radius:13px;background:#fff;box-shadow:var(--shadow)}.workflow-editor h3,.workflow-library h3{margin:0;color:#343d51;font-size:14px}.workflow-copy{margin:5px 0 16px;color:var(--muted);font-size:11px;line-height:1.6}.workflow-field{display:grid;gap:6px;margin-bottom:13px}.workflow-field label{color:#646e84;font-size:10px;font-weight:700}.workflow-field input{height:35px;padding:0 10px;border:1px solid var(--line);border-radius:7px;outline:0;background:#fbfcfe;font-size:11px}.workflow-field input:focus{border-color:#aaaaf1;box-shadow:0 0 0 3px #5b5ce217}.workflow-case-list{display:grid;max-height:260px;gap:7px;overflow:auto}.workflow-case-option{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fbfcfe}.workflow-case-option input{accent-color:var(--accent)}.workflow-case-option span{flex:1;color:#454d61;font-size:11px;font-weight:650}.workflow-case-option small{color:var(--muted);font-size:10px}.workflow-editor-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:15px;padding-top:13px;border-top:1px solid var(--line)}.workflow-selection-count{color:var(--muted);font-size:10px}.workflow-module{margin-top:17px}.workflow-module:first-child{margin-top:0}.workflow-module-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}.workflow-module-head strong{color:#596175;font-size:11px}.workflow-module-head span{color:var(--muted);font-size:10px}.workflow-card{display:flex;align-items:center;gap:12px;margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:9px;background:#fbfcfe}.workflow-card-main{min-width:0;flex:1}.workflow-card-main strong{display:block;overflow:hidden;color:#343d51;font-size:11px;text-overflow:ellipsis;white-space:nowrap}.workflow-card-main span{display:block;margin-top:5px;color:var(--muted);font-size:10px}.workflow-card-actions{display:flex;gap:6px}.workflow-card-actions button{height:29px;padding:0 9px;font-size:10px}.workflow-status{min-height:15px;margin:11px 0 0;color:var(--green);font-size:10px;font-weight:650}.workflow-empty{padding:24px 12px;border:1px dashed #dfe2ea;border-radius:9px;color:var(--muted);font-size:11px;text-align:center}
     /* 鼠标点选不显示表单输入框的焦点光晕，键盘聚焦复选框时仍保留明确轮廓。 */
@@ -101,12 +146,42 @@
         <div class="history-actions"><button class="secondary-button" id="historyPrevious" hidden>上一页</button><button class="secondary-button" id="historyNext" hidden>下一页</button></div>
         <section class="history-detail" id="historyDetail" aria-label="运行详情" hidden></section>
       </section>
+      <!-- 列表展示环境摘要，查看、新建和编辑共用一个模态入口。 -->
       <section class="panel page-view section-page" data-page="settings" hidden>
-        <div class="section-toolbar"><div><p class="eyebrow">Execution setup</p><h2>运行设置</h2><p>环境配置保存到 PostgreSQL；语义用例还需配置 Midscene 模型名称和模型族。</p></div><button class="secondary-button" id="newEnvironment">新建环境</button></div>
-        <div class="settings-grid"><article class="setting-card"><h3>目标应用地址</h3><p>配置被测系统根地址；外部目标必须同时填写精确主机白名单。</p></article><article class="setting-card"><h3>安全边界</h3><p>页面不会保存 OPENAI_API_KEY；密钥仍由服务端进程环境注入。</p></article></div>
-        <!-- 数据库表结构属于实现细节，运行设置页不展示内部存储提示；状态节点只反馈保存结果。 -->
-        <div class="environment-form"><div class="environment-field"><label for="environmentName">环境名称</label><input id="environmentName" maxlength="80" placeholder="例如：集成测试环境"></div><div class="environment-field"><label for="environmentWorkers">Playwright workers</label><input id="environmentWorkers" type="number" min="1" placeholder="留空使用默认值"></div><div class="environment-field wide"><label for="environmentBaseUrl">目标应用地址</label><input id="environmentBaseUrl" placeholder="https://test.example.com"></div><div class="environment-field wide"><label for="environmentHosts">允许的主机（逗号分隔）</label><input id="environmentHosts" placeholder="test.example.com"></div><div class="environment-field"><label for="environmentOpenAI">OpenAI 兼容网关地址</label><input id="environmentOpenAI" placeholder="https://api.openai.com/v1"></div><div class="environment-field"><label for="environmentModel">视觉模型名称</label><input id="environmentModel" placeholder="例如：gpt-5.6 sol"></div><div class="environment-field"><label for="environmentModelFamily">Midscene 模型族</label><input id="environmentModelFamily" placeholder="例如：gpt-5"></div><label class="environment-check"><input id="environmentDefault" type="checkbox">设为默认运行环境</label><div class="environment-actions"><span id="environmentStatus" class="environment-status" role="status" aria-live="polite"></span><button class="primary-button" id="saveEnvironment">保存环境配置</button></div></div>
-        <section class="environment-list-section" aria-labelledby="environmentListTitle"><div class="environment-list-head"><strong id="environmentListTitle">已保存环境</strong><span id="environmentCount"></span></div><div id="environmentList" class="environment-list"></div></section>
+        <div class="section-toolbar">
+          <h1 class="settings-heading">运行设置</h1>
+          <button class="primary-button" id="newEnvironment" disabled>新建环境</button>
+        </div>
+        <section class="environment-list-section" aria-labelledby="environmentListTitle">
+          <div class="environment-list-head"><h2 id="environmentListTitle">环境列表</h2><span id="environmentCount"></span></div>
+          <ul id="environmentList" class="environment-list" role="list"><li class="environment-list-empty">正在加载环境…</li></ul>
+        </section>
+        <p id="environmentListStatus" class="environment-status" role="status"></p>
+        <dialog class="environment-dialog" id="environmentDialog" aria-labelledby="environmentDialogTitle">
+          <form id="environmentForm">
+            <header class="environment-dialog-head">
+              <h2 id="environmentDialogTitle">环境详情</h2>
+              <button class="environment-dismiss" type="button" data-close-environment aria-label="关闭弹窗">×</button>
+            </header>
+            <fieldset class="environment-form" id="environmentFields">
+              <div class="environment-field"><label for="environmentName">环境名称</label><input id="environmentName" maxlength="80" placeholder="例如：集成测试环境"></div>
+              <div class="environment-field"><label for="environmentWorkers">Playwright workers</label><input id="environmentWorkers" type="number" min="1" placeholder="留空使用默认值"></div>
+              <div class="environment-field wide"><label for="environmentBaseUrl">目标应用地址</label><input id="environmentBaseUrl" placeholder="https://test.example.com"></div>
+              <div class="environment-field wide"><label for="environmentHosts">允许的主机（逗号分隔）</label><input id="environmentHosts" placeholder="test.example.com"></div>
+              <div class="environment-field"><label for="environmentOpenAI">OpenAI 兼容网关地址</label><input id="environmentOpenAI" placeholder="https://api.openai.com/v1"></div>
+              <div class="environment-field"><label for="environmentModel">视觉模型名称</label><input id="environmentModel" placeholder="例如：gpt-5.6 sol"></div>
+              <div class="environment-field"><label for="environmentModelFamily">Midscene 模型族</label><input id="environmentModelFamily" placeholder="例如：gpt-5"></div>
+              <label class="environment-check"><input id="environmentDefault" type="checkbox">默认运行环境</label>
+              <p class="environment-help" id="environmentHelp" hidden>外部目标须填写精确的允许主机。运行语义用例需要配置视觉模型名称和 Midscene 模型族。API 密钥由服务端环境变量提供。</p>
+            </fieldset>
+            <footer class="environment-actions">
+              <span id="environmentDialogStatus" class="environment-status" role="status"></span>
+              <button id="cancelEnvironment" class="secondary-button" type="button" data-close-environment>关闭</button>
+              <button id="editEnvironment" class="primary-button" type="button">编辑环境</button>
+              <button id="saveEnvironment" class="primary-button" type="submit" hidden>保存环境配置</button>
+            </footer>
+          </form>
+        </dialog>
       </section>
     </main>
   </div>
@@ -115,6 +190,15 @@
     const actions={goto:'打开页面',click:'点击元素',fill:'填写内容',assertVisible:'检查元素可见',assertText:'检查包含文本'};let cases=[];let workflows=[];let environments=[];let currentEnvironmentId=null;let editingEnvironmentId=null;let currentId=null;let editingWorkflowId=null;let editorMode='semantic';
     const list=document.querySelector('#caseList'),steps=document.querySelector('#steps'),status=document.querySelector('#status'),output=document.querySelector('#output'),stepCount=document.querySelector('#stepCount');
     const environmentSelect=document.querySelector('.env-select');
+    const environmentDialog=document.querySelector('#environmentDialog');
+    const environmentForm=document.querySelector('#environmentForm');
+    const environmentFields=document.querySelector('#environmentFields');
+    const environmentListStatus=document.querySelector('#environmentListStatus');
+    const environmentDialogStatus=document.querySelector('#environmentDialogStatus');
+    const newEnvironmentButton=document.querySelector('#newEnvironment');
+    const editEnvironmentButton=document.querySelector('#editEnvironment');
+    const saveEnvironmentButton=document.querySelector('#saveEnvironment');
+    const closeEnvironmentButtons=environmentDialog.querySelectorAll('[data-close-environment]');
     const selectedWorkflowCases=new Set();
     async function api(url,data){const response=await fetch(url,data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{});const result=await response.json();if(!response.ok)throw new Error(result.error||'请求失败');return result}
     /** 创建受限动作步骤，并按动作显示必要输入；编号始终反映当前顺序。 */
@@ -131,8 +215,8 @@
     function renderStorage(){const target=document.querySelector('#storageList');target.replaceChildren();cases.forEach(testCase=>{const row=document.createElement('div');row.className='storage-row';const name=document.createElement('strong');name.textContent=testCase.name;const meta=document.createElement('span');meta.textContent=testCase.mode==='semantic'?`Midscene 语义 · ID ${testCase.id}`:`${testCase.steps.length} 步骤 · ID ${testCase.id}`;row.append(name,meta);target.append(row)});if(!cases.length){const empty=document.createElement('div');empty.className='combination-empty';empty.textContent='存储库为空。新建并保存用例后，它会出现在这里。';target.append(empty)}}
     /** 将浏览器地址解析为工作台内部路由；file:// 预览通过 hash 避免非法改写路径。 */
     function readRoute(){return location.protocol==='file:'?(location.hash.slice(1)||'/cases'):location.pathname}
-    /** 根据独立路由切换页面；本地文件预览以 hash 保存同一套页面状态。 */
-    function showRoute(path,{push=true}={}){const editMatch=path.match(/^\/cases\/edit\/(new|[a-z0-9-]+)$/);const known=['/cases','/workflows','/storage','/reports','/settings'];const route=editMatch?path:(known.includes(path)?path:'/cases');if(location.protocol==='file:'){if(push&&location.hash!==`#${route}`)location.hash=route;else if(!push&&location.hash!==`#${route}`)history.replaceState({},'',`${location.pathname}${location.search}#${route}`)}else if(push&&location.pathname!==route)history.pushState({},'',route);else if(!push&&location.pathname!==route)history.replaceState({},'',route);const view=editMatch?'editor':route==='/cases'?'list':route.slice(1);document.querySelectorAll('.page-view[data-page]').forEach(page=>{page.hidden=page.dataset.page!==view});document.querySelectorAll('.nav-item[data-path]').forEach(item=>{const active=item.dataset.view===view;item.classList.toggle('active',active);if(active)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current')});if(view==='reports')loadHistory();if(editMatch){const id=editMatch[1];const testCase=id==='new'?null:cases.find(item=>item.id===id);if(id==='new'||testCase)selectCase(testCase);else{document.querySelector('#caseName').value='';steps.replaceChildren();status.textContent='找不到此用例，请返回列表后重试。'}}}
+    /** 根据路由切换视图，离开设置页时退出环境弹窗；本地文件预览通过 hash 同步。 */
+    function showRoute(path,{push=true}={}){const editMatch=path.match(/^\/cases\/edit\/(new|[a-z0-9-]+)$/);const known=['/cases','/workflows','/storage','/reports','/settings'];const route=editMatch?path:(known.includes(path)?path:'/cases');if(location.protocol==='file:'){if(push&&location.hash!==`#${route}`)location.hash=route;else if(!push&&location.hash!==`#${route}`)history.replaceState({},'',`${location.pathname}${location.search}#${route}`)}else if(push&&location.pathname!==route)history.pushState({},'',route);else if(!push&&location.pathname!==route)history.replaceState({},'',route);const view=editMatch?'editor':route==='/cases'?'list':route.slice(1);if(view!=='settings'&&environmentDialog.open)environmentDialog.close();document.querySelectorAll('.page-view[data-page]').forEach(page=>{page.hidden=page.dataset.page!==view});document.querySelectorAll('.nav-item[data-path]').forEach(item=>{const active=item.dataset.view===view;item.classList.toggle('active',active);if(active)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current')});if(view==='reports')loadHistory();if(editMatch){const id=editMatch[1];const testCase=id==='new'?null:cases.find(item=>item.id===id);if(id==='new'||testCase)selectCase(testCase);else{document.querySelector('#caseName').value='';steps.replaceChildren();status.textContent='找不到此用例，请返回列表后重试。'}}}
     /** 按工作流的可编辑模块动态分组，使用 textContent 避免用户命名被当作 HTML。 */
     function renderWorkflowList(){const target=document.querySelector('#workflowList');const datalist=document.querySelector('#workflowModules');target.replaceChildren();datalist.replaceChildren();const groups=new Map();for(const workflow of workflows){const moduleName=workflow.module||'未分类';if(!groups.has(moduleName))groups.set(moduleName,[]);groups.get(moduleName).push(workflow)}for(const moduleName of groups.keys()){const option=document.createElement('option');option.value=moduleName;datalist.append(option)}for(const [moduleName,items] of groups){const group=document.createElement('section');group.className='workflow-module';const heading=document.createElement('div');heading.className='workflow-module-head';const name=document.createElement('strong');name.textContent=moduleName;const count=document.createElement('span');count.textContent=`${items.length} 个工作流`;heading.append(name,count);group.append(heading);for(const workflow of items){const card=document.createElement('article');card.className='workflow-card';const main=document.createElement('div');main.className='workflow-card-main';const title=document.createElement('strong');title.textContent=workflow.name;const meta=document.createElement('span');meta.textContent=`${workflow.caseIds.length} 个用例 · 按勾选顺序执行`;main.append(title,meta);const actions=document.createElement('div');actions.className='workflow-card-actions';const edit=document.createElement('button');edit.className='secondary-button';edit.textContent='编辑';edit.addEventListener('click',()=>loadWorkflow(workflow));const run=document.createElement('button');run.className='primary-button';run.textContent='运行';run.addEventListener('click',()=>runWorkflow(workflow));actions.append(edit,run);card.append(main,actions);group.append(card)}target.append(group)}if(!workflows.length){const empty=document.createElement('div');empty.className='workflow-empty';empty.textContent='还没有工作流。先选择用例、填写名称和功能模块，然后保存。';target.append(empty)}}
     /** 将用例勾选状态同步到表单摘要；每条工作流最少包含两个不同用例。 */
@@ -141,13 +225,82 @@
     function updateWorkflowSelection(){const count=cases.filter(testCase=>selectedWorkflowCases.has(testCase.id)).length;document.querySelector('#workflowSelectionCount').textContent=`已选择 ${count} 个用例${count===1?'，至少需要 2 个':''}`}
     /** 把已保存工作流载入编辑表单；Set 保留原先勾选的执行顺序。 */
     function loadWorkflow(workflow){editingWorkflowId=workflow.id;document.querySelector('#workflowFormTitle').textContent='编辑工作流';document.querySelector('#workflowName').value=workflow.name;document.querySelector('#workflowModule').value=workflow.module||'';selectedWorkflowCases.clear();workflow.caseIds.forEach(id=>selectedWorkflowCases.add(id));renderWorkflowCases();document.querySelector('#workflowStatus').textContent=`正在编辑「${workflow.name}」`}
-    /** 运行已保存工作流关联的用例，并将执行结果留在工作流页控制台。 */
-    /** 将数据库环境同步到顶部选择器和运行设置表单，切换只影响后续执行。 */
-    function renderEnvironments(){environmentSelect.replaceChildren();environments.forEach(environment=>{const option=document.createElement('option');option.value=environment.id;option.textContent=`${environment.is_default?'●':'○'} ${environment.name}`;environmentSelect.append(option)});if(currentEnvironmentId)environmentSelect.value=currentEnvironmentId;renderEnvironmentForm();renderEnvironmentList()}
-    /** 将已保存环境的名称、目标地址和默认状态展示出来，保存后立即反馈当前列表快照。 */
-    function renderEnvironmentList(){const list=document.querySelector('#environmentList'),count=document.querySelector('#environmentCount');list.replaceChildren();count.textContent=`${environments.length} 个`;if(!environments.length){const empty=document.createElement('div');empty.className='environment-list-empty';empty.textContent='暂无已保存环境';list.append(empty);return}environments.forEach(environment=>{const row=document.createElement('article');row.className='environment-row';const main=document.createElement('div');main.className='environment-row-main';const name=document.createElement('div');name.className='environment-row-name';const dot=document.createElement('i');dot.className='online-dot';dot.setAttribute('aria-hidden','true');const label=document.createElement('span');label.textContent=environment.name;name.append(dot,label);const url=document.createElement('div');url.className='environment-row-url';url.textContent=environment.base_url;main.append(name,url);const status=document.createElement('span');status.className='environment-row-status';status.textContent=environment.is_default?'默认环境':'可用';row.append(main,status);list.append(row)})}
-    /** 将选中的环境配置加载到可编辑表单；模型名称与模型族按环境保存，敏感 API key 永远不出现在这里。 */
-    function renderEnvironmentForm(){const environment=environments.find(item=>item.id===currentEnvironmentId)||environments.find(item=>item.is_default);if(!environment)return;currentEnvironmentId=environment.id;editingEnvironmentId=environment.id;document.querySelector('#environmentName').value=environment.name;document.querySelector('#environmentBaseUrl').value=environment.base_url;document.querySelector('#environmentHosts').value=(environment.allowed_hosts||[]).join(',');document.querySelector('#environmentWorkers').value=environment.workers||'';document.querySelector('#environmentOpenAI').value=environment.openai_base_url||'';document.querySelector('#environmentModel').value=environment.midscene_model_name||'';document.querySelector('#environmentModelFamily').value=environment.midscene_model_family||'';document.querySelector('#environmentDefault').checked=Boolean(environment.is_default)}
+    /** 同步列表和执行选择器；已有的运行环境仍可用时，保存其他环境不改变执行目标。 */
+    function renderEnvironments(){
+      if(!environments.some(environment=>environment.id===currentEnvironmentId)){
+        currentEnvironmentId=(environments.find(environment=>environment.is_default)||environments[0])?.id||null;
+      }
+      environmentSelect.replaceChildren();
+      for(const environment of environments){
+        const option=document.createElement('option');
+        option.value=environment.id;
+        option.textContent=`${environment.is_default?'●':'○'} ${environment.name}`;
+        environmentSelect.append(option);
+      }
+      if(currentEnvironmentId)environmentSelect.value=currentEnvironmentId;
+      newEnvironmentButton.disabled=saveEnvironmentButton.disabled;
+      renderEnvironmentList();
+    }
+    /** 环境摘要使用纯文本，详情按钮只打开该行配置，不切换执行目标。 */
+    function renderEnvironmentList(){
+      const list=document.querySelector('#environmentList');
+      list.replaceChildren();
+      document.querySelector('#environmentCount').textContent=`${environments.length} 个`;
+      if(!environments.length){
+        const empty=document.createElement('li');
+        empty.className='environment-list-empty';
+        empty.textContent='暂无已保存环境';
+        list.append(empty);
+      }
+      for(const environment of environments){
+        const row=document.createElement('li');
+        row.className='environment-row';
+        row.innerHTML='<div class="environment-row-main"><div class="environment-row-name"></div><div class="environment-row-url"></div></div><button class="secondary-button" type="button">查看详情</button>';
+        row.querySelector('.environment-row-name').textContent=environment.name;
+        const url=row.querySelector('.environment-row-url');
+        url.textContent=environment.base_url;
+        url.title=environment.base_url;
+        const button=row.querySelector('button');
+        button.dataset.environmentId=environment.id;
+        button.setAttribute('aria-label',`查看详情：${environment.name}`);
+        button.disabled=saveEnvironmentButton.disabled;
+        button.addEventListener('click',()=>openEnvironmentDialog(environment));
+        if(environment.is_default){
+          const badge=document.createElement('span');
+          badge.className='environment-row-status';
+          badge.textContent='默认环境';
+          button.before(badge);
+        }
+        list.append(row);
+      }
+    }
+    /** 向弹窗填入该行的配置；新建时从原有的本地演示地址开始。 */
+    function openEnvironmentDialog(environment){
+      editingEnvironmentId=environment?.id??null;
+      document.querySelector('#environmentName').value=environment?.name??'';
+      document.querySelector('#environmentBaseUrl').value=environment?.base_url??'http://127.0.0.1:4173';
+      document.querySelector('#environmentHosts').value=(environment?.allowed_hosts??[]).join(', ');
+      document.querySelector('#environmentWorkers').value=environment?.workers??'';
+      document.querySelector('#environmentOpenAI').value=environment?.openai_base_url??'';
+      document.querySelector('#environmentModel').value=environment?.midscene_model_name??'';
+      document.querySelector('#environmentModelFamily').value=environment?.midscene_model_family??'';
+      document.querySelector('#environmentDefault').checked=Boolean(environment?.is_default);
+      environmentListStatus.textContent='';
+      environmentDialogStatus.textContent='';
+      setEnvironmentDialogMode(!environment);
+      environmentDialog.showModal();
+      if(!environment)document.querySelector('#environmentName').focus();
+    }
+    /** 详情允许选中复制配置值；显式进入编辑后才启用输入和提交。 */
+    function setEnvironmentDialogMode(editable){
+      document.querySelector('#environmentDialogTitle').textContent=editable?(editingEnvironmentId?'编辑环境':'新建环境'):'环境详情';
+      for(const input of environmentForm.querySelectorAll('input:not([type="checkbox"])'))input.readOnly=!editable;
+      document.querySelector('#environmentDefault').disabled=!editable;
+      document.querySelector('#environmentHelp').hidden=!editable;
+      document.querySelector('#cancelEnvironment').textContent=editable?'取消':'关闭';
+      editEnvironmentButton.hidden=editable;
+      saveEnvironmentButton.hidden=!editable;
+    }
     /** 读取运行设置表单并规范化数组、数字字段，交给服务端再次校验模型族和其他约束。 */
     function readEnvironmentForm(){const workers=document.querySelector('#environmentWorkers').value.trim();return{id:editingEnvironmentId,name:document.querySelector('#environmentName').value.trim(),base_url:document.querySelector('#environmentBaseUrl').value.trim(),allowed_hosts:document.querySelector('#environmentHosts').value.split(',').map(host=>host.trim().toLowerCase()).filter(Boolean),workers:workers?Number(workers):null,openai_base_url:document.querySelector('#environmentOpenAI').value.trim(),midscene_model_name:document.querySelector('#environmentModel').value.trim(),midscene_model_family:document.querySelector('#environmentModelFamily').value.trim(),is_default:document.querySelector('#environmentDefault').checked}}
     /** 运行工作流时显式传递当前环境，避免前端选择器与实际执行目标脱节。 */
@@ -238,7 +391,7 @@
     }
 
     /** 重新加载目录及运行环境，并同步环境与用例筛选。 */
-    async function refresh(){const bootstrap=await api('/api/bootstrap');environments=bootstrap.environments||[];currentEnvironmentId=currentEnvironmentId&&environments.some(item=>item.id===currentEnvironmentId)?currentEnvironmentId:(environments.find(item=>item.is_default)||environments[0])?.id||null;renderEnvironments();cases=(await api('/api/cases')).cases;workflows=(await api('/api/workflows')).workflows;list.replaceChildren();cases.forEach(renderCase);document.querySelector('#totalCases').firstChild.textContent=`${cases.length} `;document.querySelector('#libraryCount').textContent=`${cases.length} 个用例`;document.querySelector('#navCaseCount').textContent=cases.length;document.querySelector('#storageCount').textContent=`${cases.length}`;for(const id of selectedWorkflowCases)if(!cases.some(item=>item.id===id))selectedWorkflowCases.delete(id);renderWorkflowCases();renderWorkflowList();renderStorage();if(!cases.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='用例列表为空，点击“新建用例”开始。';list.append(empty)}renderHistoryFilters();loadRunStats();if(readRoute().startsWith('/cases/edit/'))showRoute(readRoute(),{push:false})}
+    async function refresh(){const bootstrap=await api('/api/bootstrap');environments=bootstrap.environments||[];renderEnvironments();cases=(await api('/api/cases')).cases;workflows=(await api('/api/workflows')).workflows;list.replaceChildren();cases.forEach(renderCase);document.querySelector('#totalCases').firstChild.textContent=`${cases.length} `;document.querySelector('#libraryCount').textContent=`${cases.length} 个用例`;document.querySelector('#navCaseCount').textContent=cases.length;document.querySelector('#storageCount').textContent=`${cases.length}`;for(const id of selectedWorkflowCases)if(!cases.some(item=>item.id===id))selectedWorkflowCases.delete(id);renderWorkflowCases();renderWorkflowList();renderStorage();if(!cases.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='用例列表为空，点击“新建用例”开始。';list.append(empty)}renderHistoryFilters();loadRunStats();if(readRoute().startsWith('/cases/edit/'))showRoute(readRoute(),{push:false})}
     // 搜索只过滤目录行，不改动存储数据；编辑页与存储页因此保持独立职责。
     document.querySelector('#caseSearch').addEventListener('input',event=>{const keyword=event.target.value.trim().toLowerCase();[...list.querySelectorAll('.catalog-row')].forEach(item=>item.hidden=!item.textContent.toLowerCase().includes(keyword))});
     // 侧边主导航和用例子标签都写入 URL，深链与浏览器历史共享同一渲染入口。
@@ -264,9 +417,53 @@
       finally{button.disabled=false}
     });
     // 选择执行目标与编辑配置相互独立，避免切换选择器时覆盖弹窗草稿。
-    environmentSelect.addEventListener('change',event=>{currentEnvironmentId=event.target.value;renderEnvironmentForm()});
-    document.querySelector('#newEnvironment').addEventListener('click',()=>{editingEnvironmentId=null;document.querySelector('#environmentName').value='';document.querySelector('#environmentBaseUrl').value='http://127.0.0.1:4173';document.querySelector('#environmentHosts').value='';document.querySelector('#environmentWorkers').value='';document.querySelector('#environmentOpenAI').value='';document.querySelector('#environmentModel').value='';document.querySelector('#environmentModelFamily').value='';document.querySelector('#environmentDefault').checked=false;document.querySelector('#environmentStatus').textContent='新环境尚未保存'});
-    document.querySelector('#saveEnvironment').addEventListener('click',async()=>{const target=document.querySelector('#environmentStatus');try{const saved=await api('/api/environments',readEnvironmentForm());environments=saved.environments||[];currentEnvironmentId=environments.find(item=>item.is_default)?.id||environments[0]?.id||null;renderEnvironments();renderHistoryFilters();target.textContent='✓ 环境配置已保存'}catch(error){target.textContent=error.message}});
+    environmentSelect.addEventListener('change',event=>{currentEnvironmentId=event.target.value});
+    newEnvironmentButton.addEventListener('click',()=>openEnvironmentDialog());
+    for(const button of closeEnvironmentButtons)button.addEventListener('click',()=>environmentDialog.close());
+    editEnvironmentButton.addEventListener('click',()=>{
+      setEnvironmentDialogMode(true);
+      document.querySelector('#environmentName').focus();
+    });
+    // 保存期间阻止重复提交和意外关闭；服务端拒绝时保留草稿和错误提示。
+    environmentDialog.addEventListener('cancel',event=>{
+      if(saveEnvironmentButton.disabled)event.preventDefault();
+    });
+    environmentForm.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(saveEnvironmentButton.disabled||saveEnvironmentButton.hidden)return;
+      const draft=readEnvironmentForm();
+      let restoreFocus=false;
+      environmentFields.disabled=true;
+      saveEnvironmentButton.disabled=true;
+      newEnvironmentButton.disabled=true;
+      for(const button of [...closeEnvironmentButtons,...document.querySelectorAll('#environmentList button')])button.disabled=true;
+      environmentDialogStatus.textContent='';
+      try{
+        const saved=await api('/api/environments',draft);
+        restoreFocus=environmentDialog.open;
+        if(restoreFocus)environmentDialog.close();
+        // 用户新设默认环境时立即将其用于执行；普通保存保留当前执行目标。
+        if(draft.is_default&&!environments.some(environment=>environment.id===draft.id&&environment.is_default))currentEnvironmentId=null;
+        environments=saved.environments||[];
+        renderEnvironments();
+        renderHistoryFilters();
+        environmentListStatus.textContent='环境配置已保存';
+      }catch(error){
+        const feedback=environmentDialog.open?environmentDialogStatus:environmentListStatus;
+        feedback.textContent=error.message;
+      }finally{
+        environmentFields.disabled=false;
+        saveEnvironmentButton.disabled=false;
+        newEnvironmentButton.disabled=false;
+        for(const button of [...closeEnvironmentButtons,...document.querySelectorAll('#environmentList button')])button.disabled=false;
+      }
+      if(restoreFocus){
+        const updatedButton=[...document.querySelectorAll('#environmentList button')].find(button=>button.dataset.environmentId===draft.id);
+        (updatedButton||newEnvironmentButton).focus();
+      }else if(environmentDialog.open){
+        saveEnvironmentButton.focus();
+      }
+    });
     // 清空表单只影响当前草稿，不会删除或改写已经保存的工作流。
     document.querySelector('#resetWorkflow').addEventListener('click',()=>{editingWorkflowId=null;selectedWorkflowCases.clear();document.querySelector('#workflowFormTitle').textContent='创建工作流';document.querySelector('#workflowName').value='';document.querySelector('#workflowModule').value='';document.querySelector('#workflowStatus').textContent='';renderWorkflowCases()});
     // 复制完整日志时保留框架错误上下文，失败由按钮本身反馈，不覆盖运行状态。
@@ -440,7 +637,15 @@
 
     showRoute(readRoute(),{push:false});
     // file:// 没有配套 API；仍允许预览和切换页面，但提示保存需启动本地服务。
-    refresh().catch(error=>{status.textContent=location.protocol==='file:'?'文件预览模式仅支持页面浏览；请运行 npm run workbench 后使用保存与执行功能。':error.message});
+    refresh().catch(error=>{
+      const message=location.protocol==='file:'?'文件预览模式仅支持页面浏览；请运行 npm run workbench 后使用保存与执行功能。':error.message;
+      status.textContent=message;
+      // 环境列表尚未收到启动数据时，在设置页反馈连接错误，避免一直显示加载中。
+      if(!document.querySelector('#environmentCount').textContent){
+        document.querySelector('#environmentList').replaceChildren();
+        environmentListStatus.textContent=message;
+      }
+    });
   </script>
 </body>
 </html>
