@@ -36,6 +36,7 @@
     @media(max-width:580px){.topbar{align-items:flex-start;flex-direction:column;margin-bottom:20px}.top-actions{width:100%}.env-select{flex:1}.editor-head{flex-direction:column}.editor-actions{width:100%}.editor-actions button{flex:1}.editor-body{padding:16px}.step{grid-template-columns:27px 1fr 27px;gap:7px}.step .action-wrap,.step .selector-wrap,.step .value-wrap{grid-column:2}.step .remove{grid-column:3;grid-row:1}.run-strip{align-items:stretch;flex-direction:column}.run-actions{justify-content:flex-end}}
     /* 报告筛选与详情在窄窗口中自动换行，避免运行状态与操作按钮被裁切。 */
     .history-filters,.history-actions{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.history-filters label{display:grid;gap:5px;color:#525d75;font-size:12px}.history-filters select{padding:7px;border:1px solid #d6daea;border-radius:7px;background:white;max-width:240px}.history-detail{margin-top:18px;padding:15px;border:1px solid #e1e5f0;border-radius:10px}.history-detail h3{margin-top:0}.history-results{list-style:none;margin:10px 0;padding:0}.history-results li{padding:9px 0;border-top:1px solid #ebedf5}.history-error{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#a02e37}.history-actions{margin-top:12px}.history-actions [hidden]{display:none}
+    .run-controls{padding:0 16px 8px;color:#eef0fa}.run-controls .history-results li{border-color:#414661}.run-controls .history-error{color:#ffbac0}.run-controls .secondary-button{background:#303553;color:#eef0fa}.run-controls .history-results{font-size:12px}
   </style>
 </head>
 <body>
@@ -73,12 +74,12 @@
           <div id="semanticEditor" class="semantic-editor"><label class="field-label" for="casePrompt">用自然语言描述要完成的操作和预期结果</label><textarea id="casePrompt" maxlength="4000" rows="6" placeholder="例如：打开登录页，使用测试账号登录，确认进入工作台并显示欢迎信息。不要提交、删除或修改真实业务数据。"></textarea><p class="helper">保存的是可重复执行的语义描述；运行时由 Midscene 根据当前页面规划并执行。执行需配置 OPENAI_API_KEY、MIDSCENE_MODEL_NAME 和模型族。</p></div>
           <div class="editor-body"><label class="field-label" for="caseName">用例名称 <span>最多 120 个字符</span></label><input class="name-input" id="caseName" maxlength="120" placeholder="例如：登录后显示工作台"><div class="steps-heading"><div class="field-label">测试步骤 <span class="step-count" id="stepCount">0 个步骤</span></div><span class="step-count">按顺序执行</span></div><div id="steps"></div><p class="helper">支持 <code>CSS</code>、<code>text=</code> 和 <code>role=</code> 定位器。路径仅接受站点内地址，目标主机由 <code>.env</code> 白名单保护。</p><div class="run-strip"><div class="run-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v4M5.6 6.6l2.8 2.8M3 13h4M5.6 19.4l2.8-2.8M18.4 6.6l-2.8 2.8M21 13h-4M18.4 19.4l-2.8-2.8"/><circle cx="12" cy="13" r="3"/></svg><span>运行前会校验步骤和目标地址</span></div><div class="run-actions"><a class="report-link" href="/reports">查看执行报告</a><button class="primary-button" id="runCase"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m8 5 11 7-11 7z"/></svg>运行当前用例</button></div></div></div>
         </section>
-        <section class="console-panel"><div class="console-head"><div class="console-title">单用例执行控制台</div><div class="console-dots" aria-hidden="true"><i></i><i></i><i></i></div></div><p id="status" role="status"></p><pre id="output"><span class="console-empty">保存用例后可以从编辑页执行单次验证。</span></pre></section>
+        <section class="console-panel"><div class="console-head"><div class="console-title">单用例执行控制台</div><div class="console-dots" aria-hidden="true"><i></i><i></i><i></i></div></div><p id="status" role="status"></p><section class="run-controls" id="caseControls" hidden></section><pre id="output"><span class="console-empty">保存用例后可以从编辑页执行单次验证。</span></pre></section>
       </section>
       <section class="page-view" data-page="workflows" hidden>
         <div class="section-toolbar"><div><p class="eyebrow">Workflow center</p><h2 class="panel-title">工作流</h2><p class="panel-subtitle">把多个用例按执行顺序组织起来，并按业务功能模块归类管理。</p></div><button class="secondary-button" id="resetWorkflow">新建工作流</button></div>
         <div class="workflow-layout"><section class="workflow-editor"><h3 id="workflowFormTitle">创建工作流</h3><p class="workflow-copy">工作流保存在本地，可重复运行；用例执行顺序按下方勾选顺序排列。</p><div class="workflow-field"><label for="workflowName">工作流名称</label><input id="workflowName" maxlength="120" placeholder="例如：新用户注册完整流程"></div><div class="workflow-field"><label for="workflowModule">功能模块</label><input id="workflowModule" maxlength="60" list="workflowModules" placeholder="例如：用户中心"><datalist id="workflowModules"></datalist></div><div class="workflow-field"><label>包含用例（至少 2 个）</label><div id="workflowCaseList" class="workflow-case-list"></div></div><div class="workflow-editor-footer"><span id="workflowSelectionCount" class="workflow-selection-count">已选择 0 个用例</span><button class="primary-button" id="saveWorkflow">保存工作流</button></div><p id="workflowStatus" class="workflow-status" role="status"></p></section><section class="workflow-library"><h3>已保存的工作流</h3><p class="workflow-copy">按功能模块分组，模块名称可在编辑时调整。</p><div id="workflowList"></div></section></div>
-        <section class="console-panel"><div class="console-head"><div class="console-title">工作流执行控制台</div><div class="console-tools"><button class="console-copy" id="copyWorkflowLog" type="button" title="复制完整工作流执行日志" aria-label="复制完整工作流执行日志" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span>复制日志</span></button><div class="console-dots" aria-hidden="true"><i></i><i></i><i></i></div></div></div><p id="workflowRunStatus" role="status"></p><pre id="workflowOutput"><span class="console-empty">选择已保存的工作流并运行，执行日志将在这里显示。</span></pre></section>
+        <section class="console-panel"><div class="console-head"><div class="console-title">工作流执行控制台</div><div class="console-tools"><button class="console-copy" id="copyWorkflowLog" type="button" title="复制完整工作流执行日志" aria-label="复制完整工作流执行日志" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span>复制日志</span></button><div class="console-dots" aria-hidden="true"><i></i><i></i><i></i></div></div></div><p id="workflowRunStatus" role="status"></p><section class="run-controls" id="workflowControls" hidden></section><pre id="workflowOutput"><span class="console-empty">选择已保存的工作流并运行，执行日志将在这里显示。</span></pre></section>
       </section>
       <section class="panel page-view section-page" data-page="storage" hidden>
         <div class="section-toolbar"><div><p class="eyebrow">PostgreSQL repository</p><h2>用例存储</h2><p>集中查看 PostgreSQL 中的持久化用例，不与编辑表单混在一起。</p></div><button class="secondary-button" id="exportCases">导出 JSON</button></div>
@@ -145,10 +146,93 @@
     /** 读取运行设置表单并规范化数组、数字字段，交给服务端再次校验模型族和其他约束。 */
     function readEnvironmentForm(){const workers=document.querySelector('#environmentWorkers').value.trim();return{id:editingEnvironmentId,name:document.querySelector('#environmentName').value.trim(),base_url:document.querySelector('#environmentBaseUrl').value.trim(),allowed_hosts:document.querySelector('#environmentHosts').value.split(',').map(host=>host.trim().toLowerCase()).filter(Boolean),workers:workers?Number(workers):null,openai_base_url:document.querySelector('#environmentOpenAI').value.trim(),midscene_model_name:document.querySelector('#environmentModel').value.trim(),midscene_model_family:document.querySelector('#environmentModelFamily').value.trim(),is_default:document.querySelector('#environmentDefault').checked}}
     /** 运行工作流时显式传递当前环境，避免前端选择器与实际执行目标脱节。 */
-    async function runWorkflow(workflow){const status=document.querySelector('#workflowRunStatus'),output=document.querySelector('#workflowOutput'),copyButton=document.querySelector('#copyWorkflowLog');status.textContent=`执行中 · ${workflow.module||'未分类'} / ${workflow.name}`;output.textContent='正在运行工作流…';copyButton.disabled=true;try{const result=await api('/api/run',{ids:workflow.caseIds,workflowId:workflow.id,environmentId:currentEnvironmentId});output.textContent=result.output||'执行结束';status.textContent=result.passed?'✓ 工作流执行通过':`× 工作流执行失败${result.busy?' · 另一个任务正在执行':''}`}catch(error){status.textContent=error.message;output.textContent=error.message}finally{copyButton.disabled=false;loadRunStats()}}
-    /** 复制完整运行输出而非只截取错误行，保留排查所需的失败上下文和堆栈。 */
-    async function copyWorkflowLog(){const button=document.querySelector('#copyWorkflowLog'),label=button.querySelector('span'),log=document.querySelector('#workflowOutput').textContent;if(!log.trim())return;try{await navigator.clipboard.writeText(log);label.textContent='已复制';button.title='完整工作流执行日志已复制';}catch{label.textContent='复制失败';button.title='剪贴板不可用，请检查浏览器权限';}window.setTimeout(()=>{label.textContent='复制日志';button.title='复制完整工作流执行日志';},1800)}
-    /** 刷新用例与工作流数据，保持单一工作流页面数据一致。 */
+    const workflowConsole={
+      status:document.querySelector('#workflowRunStatus'),output:document.querySelector('#workflowOutput'),
+      controls:document.querySelector('#workflowControls'),copy:document.querySelector('#copyWorkflowLog'),
+    };
+    const caseConsole={status,output,controls:document.querySelector('#caseControls')};
+    const consoleRuns=new WeakMap();
+
+    /** 等待后台排队响应后立即监视任务，页面上仍可提交其他用例或工作流。 */
+    async function startConsoleRun(consoleView,data){
+      const ticket=await api('/api/runs',data);
+      observeConsoleRun(consoleView,ticket.runId);
+    }
+
+    /** 工作流引用已保存的配置，以使显示的名称与后台运行记录一致。 */
+    async function runWorkflow(workflow){
+      try{
+        await startConsoleRun(workflowConsole,{workflowId:workflow.id,environmentId:currentEnvironmentId});
+      }catch(error){
+        workflowConsole.status.textContent=error.message;
+      }
+    }
+
+    /** 按字节读取增量日志，编码拆分时由 TextDecoder 保留未完成的字符。 */
+    function observeConsoleRun(view,id){
+      const monitor={id,offset:0,decoder:new TextDecoder()};
+      consoleRuns.set(view,monitor);
+      view.status.textContent='正在提交运行…';
+      view.output.textContent='';
+      view.controls.hidden=false;
+      view.controls.replaceChildren();
+      if(view.copy)view.copy.disabled=true;
+
+      /** 同时刷新用例状态和日志，旧轮询不会覆盖后来选择的运行。 */
+      async function refreshConsole(){
+        try{
+          const run=await api(`/api/runs/${id}`);
+          // 结算先写完日志再更新状态，顺序读取可确保末尾日志不会漏掉。
+          const log=await api(`/api/runs/${id}/log?offset=${monitor.offset}`);
+          if(consoleRuns.get(view)!==monitor)return;
+          view.status.textContent=`${runLabels[run.status]} · ${run.name}`;
+          if(log.offset>monitor.offset){
+            const bytes=Uint8Array.from(atob(log.bytes),character=>character.charCodeAt(0));
+            view.output.textContent=(view.output.textContent+monitor.decoder.decode(bytes,{stream:true})).slice(-100_000);
+            view.output.scrollTop=view.output.scrollHeight;
+          }
+          monitor.offset=log.offset;
+          if(view.copy)view.copy.disabled=monitor.offset===0;
+          const lastStatus=monitor.statuses;
+          const statuses=JSON.stringify([run.status,run.cases,run.failure_reason,run.has_report]);
+          if(statuses!==lastStatus){
+            monitor.statuses=statuses;
+            view.controls.replaceChildren(renderRunCases(run),renderRunActions(run,{
+              retry:retryId=>observeConsoleRun(view,retryId),feedback:view.status,current:()=>consoleRuns.get(view)===monitor,
+            }));
+          }
+          if(isLiveRun(run)||log.offset<log.total){
+            setTimeout(refreshConsole,log.offset<log.total?50:500);
+          }else{
+            view.output.textContent+=monitor.decoder.decode();
+            if(!view.output.textContent&&run.failure_reason)view.output.textContent=run.failure_reason;
+            loadRunStats();
+          }
+        }catch(error){
+          if(consoleRuns.get(view)!==monitor)return;
+          view.status.textContent=`暂时无法读取运行，正在重试：${error.message}`;
+          setTimeout(()=>{if(consoleRuns.get(view)===monitor)refreshConsole()},1500);
+        }
+      }
+      refreshConsole();
+    }
+
+    /** 在用户点击时请求完整日志，确保窗口只显示末尾时也能复制全部内容。 */
+    async function copyWorkflowLog(){
+      const button=workflowConsole.copy,label=button.querySelector('span'),monitor=consoleRuns.get(workflowConsole);
+      if(!monitor)return;
+      try{
+        const response=await fetch(`/api/runs/${monitor.id}/log`);
+        if(!response.ok)throw new Error('无法下载日志');
+        await navigator.clipboard.writeText(await response.text());
+        label.textContent='已复制';
+      }catch{
+        label.textContent='复制失败';
+      }
+      window.setTimeout(()=>{label.textContent='复制日志'},1800);
+    }
+
+    /** 重新加载目录及运行环境，并同步环境与用例筛选。 */
     async function refresh(){const bootstrap=await api('/api/bootstrap');environments=bootstrap.environments||[];currentEnvironmentId=currentEnvironmentId&&environments.some(item=>item.id===currentEnvironmentId)?currentEnvironmentId:(environments.find(item=>item.is_default)||environments[0])?.id||null;renderEnvironments();cases=(await api('/api/cases')).cases;workflows=(await api('/api/workflows')).workflows;list.replaceChildren();cases.forEach(renderCase);document.querySelector('#totalCases').firstChild.textContent=`${cases.length} `;document.querySelector('#libraryCount').textContent=`${cases.length} 个用例`;document.querySelector('#navCaseCount').textContent=cases.length;document.querySelector('#storageCount').textContent=`${cases.length}`;for(const id of selectedWorkflowCases)if(!cases.some(item=>item.id===id))selectedWorkflowCases.delete(id);renderWorkflowCases();renderWorkflowList();renderStorage();if(!cases.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='用例列表为空，点击“新建用例”开始。';list.append(empty)}renderHistoryFilters();loadRunStats();if(readRoute().startsWith('/cases/edit/'))showRoute(readRoute(),{push:false})}
     // 搜索只过滤目录行，不改动存储数据；编辑页与存储页因此保持独立职责。
     document.querySelector('#caseSearch').addEventListener('input',event=>{const keyword=event.target.value.trim().toLowerCase();[...list.querySelectorAll('.catalog-row')].forEach(item=>item.hidden=!item.textContent.toLowerCase().includes(keyword))});
@@ -163,7 +247,18 @@
     document.querySelector('#manualMode').addEventListener('click',()=>{setEditorMode('manual');status.textContent='已切换到手工步骤模式'});
     document.querySelector('#addStep').addEventListener('click',()=>{setEditorMode('manual');stepRow({action:'assertVisible',selector:'h1',value:''})});
     document.querySelector('#saveCase').addEventListener('click',async()=>{try{const draft=readEditor();const saved=await api('/api/cases',draft);currentId=draft.id;await refresh();showRoute(`/cases/edit/${currentId}`,{push:false});status.textContent='✓ 用例已保存，可以开始运行'}catch(error){status.textContent=error.message}});
-    document.querySelector('#runCase').addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;output.textContent='正在运行…';status.textContent='执行中 · Playwright 正在按顺序执行步骤';try{const testCase=readEditor();if(!cases.some(item=>item.id===testCase.id))throw new Error('请先保存用例，再运行。');const result=await api('/api/run',{id:testCase.id,environmentId:currentEnvironmentId});output.textContent=result.output||'执行结束';status.textContent=result.passed?'✓ 执行通过 · 所有步骤已完成':'× 执行失败 · 请查看控制台日志'}catch(error){status.textContent=error.message;output.textContent=error.message}finally{button.disabled=false;loadRunStats()}});
+    // 单用例与工作流使用同一后台执行和进度查询入口。
+    document.querySelector('#runCase').addEventListener('click',async event=>{
+      const button=event.currentTarget;
+      button.disabled=true;
+      try{
+        const testCase=readEditor();
+        if(!cases.some(item=>item.id===testCase.id))throw new Error('请先保存用例，再运行。');
+        await startConsoleRun(caseConsole,{id:testCase.id,environmentId:currentEnvironmentId});
+      }catch(error){status.textContent=error.message}
+      finally{button.disabled=false}
+    });
+    // 选择执行目标与编辑配置相互独立，避免切换选择器时覆盖弹窗草稿。
     environmentSelect.addEventListener('change',event=>{currentEnvironmentId=event.target.value;renderEnvironmentForm()});
     document.querySelector('#newEnvironment').addEventListener('click',()=>{editingEnvironmentId=null;document.querySelector('#environmentName').value='';document.querySelector('#environmentBaseUrl').value='http://127.0.0.1:4173';document.querySelector('#environmentHosts').value='';document.querySelector('#environmentWorkers').value='';document.querySelector('#environmentOpenAI').value='';document.querySelector('#environmentModel').value='';document.querySelector('#environmentModelFamily').value='';document.querySelector('#environmentDefault').checked=false;document.querySelector('#environmentStatus').textContent='新环境尚未保存'});
     document.querySelector('#saveEnvironment').addEventListener('click',async()=>{const target=document.querySelector('#environmentStatus');try{const saved=await api('/api/environments',readEnvironmentForm());environments=saved.environments||[];currentEnvironmentId=environments.find(item=>item.is_default)?.id||environments[0]?.id||null;renderEnvironments();renderHistoryFilters();target.textContent='✓ 环境配置已保存'}catch(error){target.textContent=error.message}});
@@ -204,49 +299,92 @@
       }
     }
 
-    /** 展示逐用例结果及独立报告链接，错误和用例名称一律按文本显示。 */
+    /** 已排队和执行中的任务都可以在当前页面继续观察和控制。 */
+    function isLiveRun(run){return run.status==='queued'||run.status==='running'}
+
+    /** 构建逐用例状态，名称和失败详情使用文本节点，适配报告和执行控制台。 */
+    function renderRunCases(run){
+      const results=document.createElement('ol');
+      results.className='history-results';
+      for(const item of run.cases){
+        const row=document.createElement('li');
+        row.textContent=`${item.name} · ${runLabels[item.status]} · ${formatDuration(item.duration_ms)}`;
+        if(item.error){
+          const error=document.createElement('pre');
+          error.className='history-error';
+          error.textContent=item.error;
+          row.append(error);
+        }
+        results.append(row);
+      }
+      return results;
+    }
+
+    /** 按运行状态切换取消、重跑及产物入口，操作始终关联当前运行编号。 */
+    function renderRunActions(run,{retry,feedback,current}){
+      const actions=document.createElement('div');
+      actions.className='history-actions';
+      const links=[['查看完整日志',`/api/runs/${run.id}/log`]];
+      if(run.has_report)links.push(['打开 HTML 报告 ↗',`/report/${run.id}/index.html`]);
+      for(const [label,href] of links){
+        const link=document.createElement('a');
+        link.className='secondary-button';
+        link.href=href;
+        link.target='_blank';
+        link.rel='noopener';
+        link.textContent=label;
+        actions.append(link);
+      }
+      const action=isLiveRun(run)?'cancel':run.status==='failed'&&run.cases.some(item=>item.status==='failed')?'retry':null;
+      if(action){
+        const button=document.createElement('button');
+        button.className='secondary-button';
+        button.textContent=action==='cancel'?'取消运行':'重跑失败项';
+        if(action==='retry')button.title='使用原运行快照，在新浏览器会话中执行失败用例';
+        button.addEventListener('click',async()=>{
+          button.disabled=true;
+          try{
+            const ticket=await api(`/api/runs/${run.id}/${action}`,{});
+            if(!current())return;
+            if(action==='retry')retry(ticket.runId);
+            else button.textContent='已请求取消';
+          }catch(error){if(current())feedback.textContent=error.message;button.disabled=false}
+        });
+        actions.append(button);
+      }
+      return actions;
+    }
+
+    /** 执行中的历史详情可以实时查看，已结束的详情停止轮询。 */
     async function showRunDetail(id){
-      const sequence=++detailRequest, target=document.querySelector('#historyDetail');
+      const sequence=++detailRequest,target=document.querySelector('#historyDetail');
       target.hidden=false;
       target.textContent='正在读取运行详情…';
-      try{
-        const run=await api(`/api/runs/${id}`);
-        if(sequence!==detailRequest)return;
-        const title=document.createElement('h3'), summary=document.createElement('p'), results=document.createElement('ol');
-        title.textContent=run.name;
-        summary.textContent=`${runLabels[run.status]} · ${run.environment_name} · ${formatDuration(run.duration_ms)}`;
-        results.className='history-results';
-        for(const item of run.cases){
-          const row=document.createElement('li');
-          row.textContent=`${item.name} · ${runLabels[item.status]} · ${formatDuration(item.duration_ms)}`;
-          if(item.error){
-            const error=document.createElement('pre');
-            error.className='history-error';
-            error.textContent=item.error;
-            row.append(error);
+      let lastSnapshot;
+      /** 仅在内容变化时重绘，保持取消按钮的焦点和提交状态。 */
+      async function refreshDetail(){
+        try{
+          const run=await api(`/api/runs/${id}`);
+          if(sequence!==detailRequest)return;
+          const snapshot=JSON.stringify(run);
+          if(lastSnapshot!==snapshot){
+            lastSnapshot=snapshot;
+            const title=document.createElement('h3'),summary=document.createElement('p'),feedback=document.createElement('p');
+            title.textContent=run.name;
+            summary.textContent=`${runLabels[run.status]} · ${run.environment_name} · ${formatDuration(run.duration_ms)}`;
+            feedback.textContent=run.failure_reason||'';
+            feedback.setAttribute('role','status');
+            target.replaceChildren(title,summary,feedback,renderRunCases(run),renderRunActions(run,{
+              retry:retryId=>{loadHistory();showRunDetail(retryId)},feedback,current:()=>sequence===detailRequest,
+            }));
           }
-          results.append(row);
+          if(isLiveRun(run)&&readRoute()==='/reports')setTimeout(refreshDetail,600);
+          else if(!isLiveRun(run)){loadHistory();loadRunStats()}
+        }catch(error){
+          if(sequence===detailRequest)target.textContent=error.message;
         }
-        target.replaceChildren(title,summary);
-        if(run.failure_reason){
-          const failure=document.createElement('p');
-          failure.className='history-error';
-          failure.textContent=run.failure_reason;
-          target.append(failure);
-        }
-        target.append(results);
-        if(run.has_report){
-          const report=document.createElement('a');
-          report.className='secondary-button';
-          report.href=`/report/${run.id}/index.html`;
-          report.target='_blank';
-          report.rel='noopener';
-          report.textContent='打开 HTML 报告 ↗';
-          target.append(report);
-        }
-      }catch(error){
-        if(sequence===detailRequest)target.textContent=error.message;
       }
+      await refreshDetail();
     }
 
     /** 翻页和筛选快速交替时，仅将最近一次 API 响应绘制到历史列表。 */

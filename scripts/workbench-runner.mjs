@@ -56,10 +56,12 @@ function getRunError(testCases, environment) {
 }
 
 /** 归档完整进程输出并通过 IPC 串行写入用例事件，确保结束状态晚于最后一个用例。 */
-function spawnPlaywright(directory, testCases, environment, runId, appendLog) {
+function spawnPlaywright(directory, testCases, environment, runId, appendLog, signal) {
   return new Promise((resolve, reject) => {
+    const useProcessGroup = process.platform !== 'win32';
     const child = spawn(process.execPath, [cli, 'test', 'tests/workbench-case.spec.ts', '--project=workbench'], {
       cwd: root,
+      detached: useProcessGroup,
       env: {
         ...process.env,
         APP_BASE_URL: environment.base_url,
@@ -75,6 +77,27 @@ function spawnPlaywright(directory, testCases, environment, runId, appendLog) {
       },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });
+    let killTimer;
+    /** 取消执行时要终止 Playwright worker 与浏览器，而不仅是 CLI 进程。 */
+    function terminate(signalName) {
+      if (!child.pid) return;
+      try {
+        if (useProcessGroup) process.kill(-child.pid, signalName);
+        else child.kill(signalName);
+      } catch (error) {
+        if (error.code !== 'ESRCH') process.stderr.write(`${error.message}\n`);
+      }
+    }
+    /** 先给 CLI 留出生成报告和清理浏览器的机会，再终止遗留进程。 */
+    function cancel() {
+      // SIGINT 由 Playwright 处理，以便保留已产生的诊断；超时后终止完整进程组。
+      child.kill('SIGINT');
+      killTimer = setTimeout(() => terminate('SIGKILL'), 4000);
+      killTimer.unref();
+    }
+    signal.addEventListener('abort', cancel, { once: true });
+    if (signal.aborted) cancel();
+
     let writes = Promise.resolve();
     let writeError;
     let spawnError;
@@ -84,9 +107,15 @@ function spawnPlaywright(directory, testCases, environment, runId, appendLog) {
     };
     child.stdout.on('data', (data) => enqueueWrite(() => appendLog(data)));
     child.stderr.on('data', (data) => enqueueWrite(() => appendLog(data)));
-    child.on('message', (event) => enqueueWrite(() => recordRunCase(runId, event)));
+    child.on('message', (event) => {
+      // 主动中止引发的 Playwright 断开不属于业务断言失败。
+      if (!signal.aborted) enqueueWrite(() => recordRunCase(runId, event));
+    });
     child.once('error', (error) => { spawnError = error; });
     child.once('close', async (code) => {
+      signal.removeEventListener('abort', cancel);
+      clearTimeout(killTimer);
+      if (signal.aborted) terminate('SIGKILL');
       await writes;
       const error = spawnError || writeError;
       if (error) reject(error);
@@ -96,7 +125,7 @@ function spawnPlaywright(directory, testCases, environment, runId, appendLog) {
 }
 
 /** 执行单次运行并独立留存其产物；同步调用兼容返回日志尾部。 */
-export async function executeRun(runId, testCases, environment) {
+export async function executeRun(runId, testCases, environment, signal) {
   if (!await startRun(runId)) return { passed: false, output: '运行已结束。', runId };
   const directory = runDirectory(runId);
   let failure = getRunError(testCases, environment);
@@ -111,24 +140,25 @@ export async function executeRun(runId, testCases, environment) {
   try {
     await mkdir(directory, { recursive: true });
     log = await open(path.join(directory, 'run.log'), 'a', 0o600);
-    if (!failure) {
+    if (!failure && !signal.aborted) {
       // 大型工作流的步骤快照可能超过系统对环境变量长度的限制。
       await writeFile(path.join(directory, 'input.json'), JSON.stringify(testCases), { mode: 0o600 });
-      passed = await spawnPlaywright(directory, testCases, environment, runId, appendLog);
+      passed = await spawnPlaywright(directory, testCases, environment, runId, appendLog, signal);
       if (!passed && /status:\s*502\b|502 服务暂时不可用/.test(output)) {
         failure = 'Midscene 模型网关返回 HTTP 502（服务暂时不可用）。请检查网关上游状态后重试。';
       }
     }
+    if (signal.aborted) failure = '运行已取消。';
     if (failure) await appendLog(Buffer.from(failure + '\n'));
   } catch (error) {
     passed = false;
     failure = `无法完成测试：${error.message}`;
     if (log) await appendLog(Buffer.from(failure + '\n')).catch(() => {});
   } finally {
-    await log?.close();
-    await rm(path.join(directory, 'input.json'), { force: true });
+    await log?.close().catch(() => {});
+    await rm(path.join(directory, 'input.json'), { force: true }).catch(() => {});
     const hasReport = await stat(path.join(directory, 'html', 'index.html')).then(() => true, () => false);
-    await finishRun(runId, passed ? 'passed' : 'failed', failure, hasReport);
+    await finishRun(runId, signal.aborted ? 'cancelled' : passed ? 'passed' : 'failed', failure, hasReport);
   }
-  return { passed, output: output || failure || '', runId };
+  return { passed: passed && !signal.aborted, output: output || failure || '', runId };
 }

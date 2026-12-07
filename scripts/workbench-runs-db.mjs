@@ -100,3 +100,49 @@ export async function finishRun(runId, status, reason = null, hasReport = false)
     [runId, status, reason, hasReport],
   );
 }
+
+/** 每个数据库命名空间和工作台用户只允许一个队列调度器。 */
+export async function lockRunQueue(ownerId) {
+  const client = await getPool().connect();
+  try {
+    const { rows: [result] } = await client.query(
+      `SELECT pg_try_advisory_lock(hashtext(current_database() || ':' || current_schema()),
+        hashtext($1::text)) AS locked`, [ownerId],
+    );
+    if (!result.locked) throw new Error('当前用户的工作台运行队列已由另一个进程启动。');
+    return client;
+  } catch (error) {
+    client.release(true);
+    throw error;
+  }
+}
+
+/** 重启可以继续尚未领取的任务；已开始的任务保留异常中断记录并避免重复执行。 */
+export async function recoverRunQueue(ownerId) {
+  const database = getPool();
+  const interrupted = await database.query(
+    `SELECT id FROM workbench_runs WHERE owner_id = $1 AND status = 'running'`, [ownerId],
+  );
+  for (const { id } of interrupted.rows) {
+    await finishRun(id, 'failed', '工作台进程中断，已停止继续运行。');
+  }
+  const { rows } = await database.query(
+    `SELECT r.id, r.environment_snapshot AS environment,
+       (SELECT jsonb_agg(c.case_snapshot ORDER BY c.position)
+        FROM workbench_run_cases c WHERE c.run_id = r.id) AS cases
+     FROM workbench_runs r
+     WHERE r.owner_id = $1 AND r.status = 'queued' ORDER BY r.created_at, r.id`, [ownerId],
+  );
+  return rows;
+}
+
+/** 重跑仅选取原次运行实际失败的用例，确保用例及环境版本可追溯。 */
+export async function getRetrySnapshot(ownerId, runId) {
+  const {rows: [run]} = await getPool().query(
+    `SELECT r.name, r.environment_snapshot AS environment,
+       (SELECT jsonb_agg(c.case_snapshot ORDER BY c.position)
+        FROM workbench_run_cases c WHERE c.run_id = r.id AND c.status = 'failed') AS cases
+     FROM workbench_runs r WHERE r.owner_id = $1 AND r.id = $2 AND r.status = 'failed'`, [ownerId, runId],
+  );
+  return run;
+}

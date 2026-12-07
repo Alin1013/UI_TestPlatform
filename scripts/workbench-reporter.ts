@@ -15,6 +15,16 @@ function sendCaseProgress(step: TestStep, finished: boolean) {
 
 /** 记录用例开始与结束，不改变 Playwright 的 HTML、JUnit 和控制台报告。 */
 export default class WorkbenchReporter implements Reporter {
+  constructor() {
+    // 服务异常退出后，独立进程组内的浏览器不能继续工作或重放业务步骤。
+    if (!process.channel) return;
+    process.once('disconnect', () => {
+      if (process.platform !== 'win32') process.kill(-process.pid, 'SIGKILL');
+      else process.exit(1);
+    });
+    process.channel.unref();
+  }
+
   onStepBegin(_test: TestCase, _result: TestResult, step: TestStep) {
     sendCaseProgress(step, false);
   }

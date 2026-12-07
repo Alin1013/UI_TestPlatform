@@ -1,7 +1,7 @@
 // 本地用例工作台服务：通过 PostgreSQL 持久化业务数据，并提供固定的 Playwright 执行入口。
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { open, readFile, stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,7 @@ import dotenv from 'dotenv';
 import {
   findCases,
   getBootstrap,
+  getPool,
   initializeDatabase,
   listCases,
   listWorkflows,
@@ -17,12 +18,13 @@ import {
   saveWorkflow,
 } from './workbench-db.mjs';
 
-import { createRun, getRun, getRunStats, listRuns } from './workbench-runs-db.mjs';
-import { executeRun, runDirectory, SUPPORTED_MODEL_FAMILIES } from './workbench-runner.mjs';
+import { getRetrySnapshot, getRun, getRunStats, listRuns, lockRunQueue, recoverRunQueue } from './workbench-runs-db.mjs';
+import { runDirectory, SUPPORTED_MODEL_FAMILIES } from './workbench-runner.mjs';
+import { createRunQueue } from './workbench-queue.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.WORKBENCH_PORT || 4174);
-let activeRun = null;
+let queue;
 let currentUser;
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -107,6 +109,54 @@ async function serveReport(response, directory, name) {
   await pipeline(createReadStream(file), response);
 }
 
+/** 返回当前日志的大块增量，让浏览器避免重复下载已有内容。 */
+async function serveRunLog(response, runId, offset) {
+  const file = path.join(runDirectory(runId), 'run.log');
+  const log = await open(file, 'r').catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  try {
+    const total = log ? (await log.stat()).size : 0;
+    if (offset === null) {
+      response.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'content-length': total });
+      if (!total) { response.end(); return; }
+      await pipeline(log.createReadStream({ start: 0, end: total - 1, autoClose: false }), response);
+      return;
+    }
+    const start = Math.min(Number(offset), total);
+    const buffer = Buffer.alloc(Math.min(total - start, 32 * 1024));
+    const bytesRead = buffer.length ? (await log.read(buffer, 0, buffer.length, start)).bytesRead : 0;
+    sendJson(response, 200, { bytes: buffer.subarray(0, bytesRead).toString('base64'), offset: start + bytesRead, total });
+  } finally {
+    await log?.close();
+  }
+}
+
+/** 校验并冻结选中的资产，异步运行即使排队也使用本次提交时的版本。 */
+async function submitRun(request, response, synchronous) {
+  const body = await requestJson(request);
+  const workflow = body.workflowId && (await listWorkflows(currentUser.id)).find((item) => item.id === body.workflowId);
+  if (body.workflowId && !workflow) { sendJson(response, 404, { error: '找不到要运行的工作流。' }); return; }
+  const ids = workflow?.caseIds || (Array.isArray(body.ids) ? body.ids : [body.id]);
+  if (!ids.length || ids.length > 30 || ids.some((id) => typeof id !== 'string') || new Set(ids).size !== ids.length) {
+    sendJson(response, 400, { error: '请选择 1 到 30 个不重复的用例。' }); return;
+  }
+  const testCases = await findCases(currentUser.id, ids);
+  if (testCases.some((testCase) => !testCase)) {
+    sendJson(response, 404, { error: '组合中有用例已不存在，请刷新后重试。' }); return;
+  }
+  const { environments } = await getBootstrap(currentUser.id);
+  const environment = body.environmentId
+    ? environments.find((item) => item.id === body.environmentId)
+    : environments.find((item) => item.is_default);
+  if (!environment) { sendJson(response, 400, { error: '选择的运行环境不可用，请在运行设置中检查。' }); return; }
+  const name = workflow?.name || (testCases.length === 1 ? testCases[0].name : '组合运行');
+  const ticket = await queue.submit(name, environment, testCases);
+  if (synchronous) sendJson(response, 200, await ticket.completion);
+  else sendJson(response, 202, { runId: ticket.id });
+}
+
 /** 读取页面、报告或 API；所有业务数据接口都走 PostgreSQL 数据访问层。 */
 async function handleRequest(request, response) {
   const url = new URL(request.url || '/', `http://127.0.0.1:${port}`);
@@ -125,10 +175,32 @@ async function handleRequest(request, response) {
     }
     sendJson(response, 200, await listRuns(currentUser.id, { environmentId, caseId, page })); return;
   }
-  const runResource = url.pathname.match(/^\/api\/runs\/([^/]+)$/);
-  if (request.method === 'GET' && runResource && uuid.test(runResource[1])) {
-    const run = await getRun(currentUser.id, runResource[1]);
-    sendJson(response, run ? 200 : 404, run || { error: '找不到该次运行。' }); return;
+  const runResource = url.pathname.match(/^\/api\/runs\/([^/]+)(?:\/(log|cancel|retry))?$/);
+  if (runResource && uuid.test(runResource[1])) {
+    const [, id, action] = runResource;
+    const run = await getRun(currentUser.id, id);
+    if (!run) { sendJson(response, 404, { error: '找不到该次运行。' }); return; }
+    if (request.method === 'GET' && !action) { sendJson(response, 200, run); return; }
+    if (request.method === 'GET' && action === 'log') {
+      const offset = url.searchParams.get('offset');
+      if (offset !== null && (!/^\d+$/.test(offset) || !Number.isSafeInteger(Number(offset)))) {
+        sendJson(response, 400, { error: '日志偏移量无效。' }); return;
+      }
+      await serveRunLog(response, run.id, offset); return;
+    }
+    if (request.method === 'POST' && action === 'cancel') {
+      const accepted = await queue.cancel(run.id);
+      sendJson(response, accepted ? 202 : 409, accepted ? { runId: run.id } : { error: '运行已结束，无法取消。' }); return;
+    }
+    if (request.method === 'POST' && action === 'retry') {
+      const snapshot = await getRetrySnapshot(currentUser.id, run.id);
+      if (!snapshot?.cases?.length) { sendJson(response, 409, { error: '该次运行没有可重跑的失败用例。' }); return; }
+      const ticket = await queue.submit(`重跑失败项 · ${snapshot.name.replace(/^(?:重跑失败项 · )+/, '')}`, snapshot.environment, snapshot.cases, run.id);
+      sendJson(response, 202, { runId: ticket.id }); return;
+    }
+  }
+  if (request.method === 'POST' && ['/api/run', '/api/runs'].includes(url.pathname)) {
+    await submitRun(request, response, url.pathname === '/api/run'); return;
   }
   if (request.method === 'GET' && url.pathname === '/api/cases') {
     sendJson(response, 200, { cases: await listCases(currentUser.id) }); return;
@@ -154,25 +226,6 @@ async function handleRequest(request, response) {
     await saveWorkflow(currentUser.id, workflow);
     sendJson(response, 200, { workflows: await listWorkflows(currentUser.id) }); return;
   }
-  if (request.method === 'POST' && url.pathname === '/api/run') {
-    const payload = await requestJson(request); const ids = Array.isArray(payload.ids) ? payload.ids : [payload.id];
-    if (!ids.length || ids.length > 30 || ids.some((id) => typeof id !== 'string') || new Set(ids).size !== ids.length) { sendJson(response, 400, { error: '请选择 1 到 30 个不重复的用例。' }); return; }
-    const testCases = await findCases(currentUser.id, ids);
-    if (testCases.some((testCase) => !testCase)) { sendJson(response, 404, { error: '组合中有用例已不存在，请刷新后重试。' }); return; }
-    const environments = (await getBootstrap(currentUser.id)).environments;
-    const environment = environments.find((item) => item.id === payload.environmentId) || environments.find((item) => item.is_default);
-    if (!environment) { sendJson(response, 400, { error: '没有可用的运行环境，请先在运行设置中保存。' }); return; }
-    if (activeRun) { sendJson(response, 409, { busy: true, output: '已有用例正在执行，请稍后重试。' }); return; }
-    activeRun = true;
-    try {
-      const workflow = (await listWorkflows(currentUser.id)).find((item) => item.id === payload.workflowId);
-      const name = workflow?.name || (testCases.length === 1 ? testCases[0].name : '组合运行');
-      const runId = await createRun(currentUser.id, name, environment, testCases);
-      sendJson(response, 200, await executeRun(runId, testCases, environment)); return;
-    } finally {
-      activeRun = null;
-    }
-  }
   if (request.method === 'GET' && (['/', '/index.html', '/cases', '/workflows', '/storage', '/reports', '/settings'].includes(url.pathname)
     || /^\/cases\/edit\/(?:new|[a-z0-9-]+)$/.test(url.pathname))) {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(await readFile(path.join(root, 'public', 'workbench.html'))); return;
@@ -190,12 +243,33 @@ async function handleRequest(request, response) {
   response.writeHead(404).end('Not found');
 }
 
+/** 服务持有数据库级调度锁，恢复队列后才接受新任务。 */
 async function start() {
   currentUser = await initializeDatabase();
-  createServer(async (request, response) => {
+  const lock = await lockRunQueue(currentUser.id);
+  queue = createRunQueue(currentUser.id, await recoverRunQueue(currentUser.id));
+  const server = createServer(async (request, response) => {
     try { await handleRequest(request, response); }
     catch (error) { if (!response.headersSent && !response.destroyed) sendJson(response, 500, { error: error.message || '工作台请求失败' }); }
-  }).listen(port, '127.0.0.1', () => process.stdout.write(`用例工作台已启动：http://127.0.0.1:${port}\n`));
+  });
+  server.listen(port, '127.0.0.1', () => {
+    queue.wake();
+    process.stdout.write(`用例工作台已启动：http://127.0.0.1:${port}\n`);
+  });
+
+  let stopping = false;
+  /** 等运行器释放浏览器再关闭数据库，排队任务保留在台账中。 */
+  async function stop() {
+    if (stopping) return;
+    stopping = true;
+    server.close();
+    await queue.close();
+    lock.release(true);
+    await getPool().end();
+  }
+  lock.once('error', (error) => { process.stderr.write(`${error.message}\n`); void stop(); });
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
 }
 
-start().catch((error) => { process.stderr.write(`工作台启动失败：${error.message}\n`); process.exitCode = 1; });
+start().catch((error) => { process.stderr.write(`工作台启动失败：${error.message}\n`); process.exit(1); });

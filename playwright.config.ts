@@ -57,7 +57,7 @@ export default defineConfig({
       // 工作台的重跑由用户发起，避免 Playwright 自动重放已执行的工作流步骤。
       retries: 0,
       testMatch: /workbench-case\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], actionTimeout: 15000, navigationTimeout: 20000 },
     },
     {
       // AI 用例独立成项目；脚本入口会在启动浏览器前强制检查密钥和模型名。
