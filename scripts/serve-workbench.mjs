@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import {
+  CaseVersionConflict,
   findCases,
   getBootstrap,
   getEnvironmentApiKey,
@@ -59,6 +60,22 @@ function validateCase(testCase) {
       && typeof step.value === 'string' && step.value.length <= 2000
       && (step.action !== 'goto' || /^\/(?!\/)/.test(step.value))
       && (step.action === 'goto' || (typeof step.selector === 'string' && step.selector.length <= 500)));
+}
+
+/** 统一草稿与持久化快照的字段，隐藏的语义或手工数据不参与另一种表达方式。 */
+function normalizeCase(testCase) {
+  const semantic = testCase.mode === 'semantic';
+  return {
+    id: testCase.id,
+    name: testCase.name.trim(),
+    mode: semantic ? 'semantic' : 'manual',
+    prompt: semantic ? testCase.prompt.trim() : '',
+    steps: semantic ? [] : testCase.steps.map(({ action, selector, value }) => ({
+      action,
+      selector: action === 'goto' ? '' : selector,
+      value: ['goto', 'fill', 'assertText'].includes(action) ? value : '',
+    })),
+  };
 }
 
 /** 校验前端可编辑的环境配置；网关 URL 和凭据随后单独规范化。 */
@@ -174,15 +191,24 @@ async function serveRunLog(response, runId, offset) {
 /** 校验并冻结选中的资产，异步运行即使排队也使用本次提交时的版本。 */
 async function submitRun(request, response, synchronous) {
   const body = await requestJson(request);
+  const hasDraft = Object.hasOwn(body, 'draft');
+  if (hasDraft && (body.workflowId || body.ids || !validateCase(body.draft) || body.id !== body.draft.id)) {
+    sendJson(response, 400, { error: '请检查用例名称和步骤，再保存并运行。' }); return;
+  }
+  const draft = hasDraft ? normalizeCase(body.draft) : null;
   const workflow = body.workflowId && (await listWorkflows(currentUser.id)).find((item) => item.id === body.workflowId);
   if (body.workflowId && !workflow) { sendJson(response, 404, { error: '找不到要运行的工作流。' }); return; }
   const ids = workflow?.caseIds || (Array.isArray(body.ids) ? body.ids : [body.id]);
   if (!ids.length || ids.length > 30 || ids.some((id) => typeof id !== 'string') || new Set(ids).size !== ids.length) {
     sendJson(response, 400, { error: '请选择 1 到 30 个不重复的用例。' }); return;
   }
-  const testCases = await findCases(currentUser.id, ids);
+  const testCases = draft ? [draft] : await findCases(currentUser.id, ids);
   if (testCases.some((testCase) => !testCase)) {
     sendJson(response, 404, { error: '组合中有用例已不存在，请刷新后重试。' }); return;
+  }
+  // 已打开编辑器的保存版若被另一页面更新，提示刷新以免运行与当前页面不符的版本。
+  if (!draft && body.caseVersion && (testCases.length !== 1 || testCases[0].case_version !== body.caseVersion)) {
+    sendJson(response, 409, { error: '用例已在其他页面更新，请刷新后再运行。' }); return;
   }
   const { environments } = await getBootstrap(currentUser.id);
   const environment = body.environmentId
@@ -190,9 +216,9 @@ async function submitRun(request, response, synchronous) {
     : environments.find((item) => item.is_default);
   if (!environment) { sendJson(response, 400, { error: '选择的运行环境不可用，请在运行设置中检查。' }); return; }
   const name = workflow?.name || (testCases.length === 1 ? testCases[0].name : '组合运行');
-  const ticket = await queue.submit(name, environment, testCases);
+  const ticket = await queue.submit({ name, environment, cases: testCases, draft, caseVersion: body.caseVersion });
   if (synchronous) sendJson(response, 200, await ticket.completion);
-  else sendJson(response, 202, { runId: ticket.id });
+  else sendJson(response, 202, { runId: ticket.id, savedCase: ticket.savedCase });
 }
 
 /** 读取页面、报告或 API；所有业务数据接口都走 PostgreSQL 数据访问层。 */
@@ -233,7 +259,11 @@ async function handleRequest(request, response) {
     if (request.method === 'POST' && action === 'retry') {
       const snapshot = await getRetrySnapshot(currentUser.id, run.id);
       if (!snapshot?.cases?.length) { sendJson(response, 409, { error: '该次运行没有可重跑的失败用例。' }); return; }
-      const ticket = await queue.submit(`重跑失败项 · ${snapshot.name.replace(/^(?:重跑失败项 · )+/, '')}`, snapshot.environment, snapshot.cases, run.id);
+      const ticket = await queue.submit({
+        ...snapshot,
+        name: `重跑失败项 · ${snapshot.name.replace(/^(?:重跑失败项 · )+/, '')}`,
+        retryOf: run.id,
+      });
       sendJson(response, 202, { runId: ticket.id }); return;
     }
   }
@@ -246,8 +276,8 @@ async function handleRequest(request, response) {
   if (request.method === 'POST' && url.pathname === '/api/cases') {
     const testCase = await requestJson(request);
     if (!validateCase(testCase)) { sendJson(response, 400, { error: '用例格式不正确，或步骤超过 30 个。' }); return; }
-    await saveCase(currentUser.id, testCase);
-    sendJson(response, 200, { cases: await listCases(currentUser.id) }); return;
+    const savedCase = await saveCase(currentUser.id, normalizeCase(testCase), testCase.caseVersion);
+    sendJson(response, 200, { cases: await listCases(currentUser.id), savedCase }); return;
   }
   if (request.method === 'POST' && (url.pathname === '/api/environments' || url.pathname === '/api/environments/models')) {
     response.setHeader('cache-control', 'no-store');
@@ -298,7 +328,11 @@ async function start() {
   queue = createRunQueue(currentUser.id, await recoverRunQueue(currentUser.id));
   const server = createServer(async (request, response) => {
     try { await handleRequest(request, response); }
-    catch (error) { if (!response.headersSent && !response.destroyed) sendJson(response, 500, { error: error.message || '工作台请求失败' }); }
+    catch (error) {
+      if (!response.headersSent && !response.destroyed) {
+        sendJson(response, error instanceof CaseVersionConflict ? 409 : 500, { error: error.message || '工作台请求失败' });
+      }
+    }
   });
   server.listen(port, '127.0.0.1', () => {
     queue.wake();

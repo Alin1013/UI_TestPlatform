@@ -122,15 +122,15 @@
       </section>
       <section class="page-view" data-page="editor" hidden>
         <div class="section-toolbar"><div><p class="eyebrow">Case editor</p><h2 class="panel-title">单用例编辑</h2><p class="panel-subtitle">当前页面只编辑一个用例，保存后可从用例列表或存储页继续管理。</p></div><button class="secondary-button" id="backToCases">返回用例列表</button></div>
-        <section class="panel editor-panel"><div class="editor-head"><div><div class="breadcrumb"><span>用例编排</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><span>编辑器</span></div><h2 class="editor-name">编辑自动化用例 <span class="status-chip"><i class="case-status-dot"></i>已保存</span></h2></div><div class="editor-actions"><button class="secondary-button" id="addStep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>添加步骤</button><button class="primary-button" id="saveCase"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h12l2 2v14H5zM8 4v6h8V4M8 16h8"/></svg>保存用例</button></div></div>
+        <section class="panel editor-panel"><div class="editor-head"><div><div class="breadcrumb"><span>用例编排</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg><span>编辑器</span></div><h2 class="editor-name">编辑自动化用例 <span class="status-chip"><i class="case-status-dot"></i><span id="caseDraftState" role="status">未保存</span></span></h2></div><div class="editor-actions"><button class="secondary-button" id="addStep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>添加步骤</button><button class="primary-button" id="saveCase"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h12l2 2v14H5zM8 4v6h8V4M8 16h8"/></svg>保存用例</button></div></div>
           <div class="editor-body editor-mode">
             <div class="steps-heading"><div class="field-label">用例表达方式</div><span class="step-count">默认使用 Midscene 语义模型</span></div>
             <div class="editor-actions mode-tabs" id="editorModeTabs" role="tablist" aria-label="用例表达方式"><button class="primary-button" id="semanticMode" role="tab" aria-selected="true" aria-controls="semanticEditor" type="button">语义描述</button><button class="secondary-button" id="manualMode" role="tab" aria-selected="false" aria-controls="steps" type="button">手工步骤</button></div>
             <div id="semanticEditor" class="semantic-editor"><label class="field-label" for="casePrompt">用自然语言描述要完成的操作和预期结果</label><textarea id="casePrompt" maxlength="4000" rows="6" placeholder="例如：打开登录页，使用测试账号登录，确认进入工作台并显示欢迎信息。不要提交、删除或修改真实业务数据。"></textarea><p class="helper">保存的是可重复执行的语义描述；运行时由 Midscene 根据当前页面规划并执行。执行前请在运行设置中配置模型网关和 Midscene 模型。</p></div>
           </div>
-          <div class="editor-body"><label class="field-label" for="caseName">用例名称 <span>最多 120 个字符</span></label><input class="name-input" id="caseName" maxlength="120" placeholder="例如：登录后显示工作台"><div class="steps-heading"><div class="field-label">测试步骤 <span class="step-count" id="stepCount">0 个步骤</span></div><span class="step-count">按顺序执行</span></div><div id="steps"></div><p class="helper">支持 <code>CSS</code>、<code>text=</code> 和 <code>role=</code> 定位器。路径仅接受站点内地址，目标主机由 <code>.env</code> 白名单保护。</p><div class="run-strip"><div class="run-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v4M5.6 6.6l2.8 2.8M3 13h4M5.6 19.4l2.8-2.8M18.4 6.6l-2.8 2.8M21 13h-4M18.4 19.4l-2.8-2.8"/><circle cx="12" cy="13" r="3"/></svg><span>运行前会校验步骤和目标地址</span></div><div class="run-actions"><a class="report-link" href="/reports">查看执行报告</a><button class="primary-button" id="runCase"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m8 5 11 7-11 7z"/></svg>运行当前用例</button></div></div></div>
+          <div class="editor-body"><label class="field-label" for="caseName">用例名称 <span>最多 120 个字符</span></label><input class="name-input" id="caseName" maxlength="120" placeholder="例如：登录后显示工作台"><div class="steps-heading"><div class="field-label">测试步骤 <span class="step-count" id="stepCount">0 个步骤</span></div><span class="step-count">按顺序执行</span></div><div id="steps"></div><p class="helper">支持 <code>CSS</code>、<code>text=</code> 和 <code>role=</code> 定位器。路径仅接受站点内地址，目标主机由 <code>.env</code> 白名单保护。</p><div class="run-strip"><div class="run-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v4M5.6 6.6l2.8 2.8M3 13h4M5.6 19.4l2.8-2.8M18.4 6.6l-2.8 2.8M21 13h-4M18.4 19.4l-2.8-2.8"/><circle cx="12" cy="13" r="3"/></svg><span>运行前会校验步骤和目标地址</span></div><div class="run-actions"><a class="report-link" href="/reports">查看执行报告</a><button class="primary-button" id="runCase"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m8 5 11 7-11 7z"/></svg><span id="runCaseLabel">保存并运行</span></button></div></div></div>
         </section>
-        <section class="console-panel"><div class="console-head"><div class="console-title">单用例执行控制台</div><div class="console-dots" aria-hidden="true"><i></i><i></i><i></i></div></div><p id="status" role="status"></p><section class="run-controls" id="caseControls" hidden></section><pre id="output"><span class="console-empty">保存用例后可以从编辑页执行单次验证。</span></pre></section>
+        <section class="console-panel"><div class="console-head"><div class="console-title">单用例执行控制台</div><div class="console-dots" aria-hidden="true"><i></i><i></i><i></i></div></div><p id="status" role="status"></p><p id="caseCatalogStatus" role="status" hidden></p><section class="run-controls" id="caseControls" hidden></section><pre id="output"><span class="console-empty">保存用例后可以从编辑页执行单次验证。</span></pre></section>
       </section>
       <section class="page-view" data-page="workflows" hidden>
         <div class="section-toolbar"><div><p class="eyebrow">Workflow center</p><h2 class="panel-title">工作流</h2><p class="panel-subtitle">把多个用例按执行顺序组织起来，并按业务功能模块归类管理。</p></div><button class="secondary-button" id="resetWorkflow">新建工作流</button></div>
@@ -200,7 +200,7 @@
   </div>
   <script>
     // 前端只编排表单与反馈状态；校验、保存及 Playwright 执行仍由本机 API 处理。
-    const actions={goto:'打开页面',click:'点击元素',fill:'填写内容',assertVisible:'检查元素可见',assertText:'检查包含文本'};let cases=[];let workflows=[];let environments=[];let currentEnvironmentId=null;let editingEnvironmentId=null;let currentId=null;let editingWorkflowId=null;let editorMode='semantic';
+    const actions={goto:'打开页面',click:'点击元素',fill:'填写内容',assertVisible:'检查元素可见',assertText:'检查包含文本'};let cases=[];let workflows=[];let environments=[];let currentEnvironmentId=null;let editingEnvironmentId=null;let editorDraftId=null;let savedEditor=null;let editorSubmitting=false;let editingWorkflowId=null;let editorMode='semantic';
     const list=document.querySelector('#caseList'),steps=document.querySelector('#steps'),status=document.querySelector('#status'),output=document.querySelector('#output'),stepCount=document.querySelector('#stepCount');
     const environmentSelect=document.querySelector('.env-select');
     const environmentDialog=document.querySelector('#environmentDialog');
@@ -229,21 +229,69 @@
     const selectedWorkflowCases=new Set();
     async function api(url,data){const response=await fetch(url,data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{});const result=await response.json();if(!response.ok)throw new Error(result.error||'请求失败');return result}
     /** 创建受限动作步骤，并按动作显示必要输入；编号始终反映当前顺序。 */
-    function stepRow(step={action:'goto',selector:'',value:'/dashboard'}){const row=document.createElement('div');row.className='step';row.innerHTML=`<div class="step-index">01</div><div class="action-wrap"><label>操作</label><select class="action">${Object.entries(actions).map(([key,name])=>`<option value="${key}">${name}</option>`).join('')}</select></div><div class="selector-wrap"><label>定位器</label><input class="selector" placeholder="例如 button 或 #submit"></div><div class="value-wrap"><label>内容 / 路径</label><input class="value" placeholder="文本或 /path"></div><button class="remove" title="删除步骤" aria-label="删除步骤">×</button>`;row.querySelector('.action').value=step.action;row.querySelector('.selector').value=step.selector||'';row.querySelector('.value').value=step.value||'';const update=()=>{row.querySelector('.selector-wrap').classList.toggle('hidden',step.action==='goto');row.querySelector('.value-wrap').classList.toggle('hidden',!['goto','fill','assertText'].includes(step.action));[...steps.querySelectorAll('.step-index')].forEach((item,index)=>item.textContent=String(index+1).padStart(2,'0'));stepCount.textContent=`${steps.querySelectorAll('.step').length} 个步骤`};row.querySelector('.action').addEventListener('change',event=>{step.action=event.target.value;update()});row.querySelector('.remove').addEventListener('click',()=>{row.remove();update()});steps.append(row);update()}
+    function stepRow(step={action:'goto',selector:'',value:'/dashboard'}){const row=document.createElement('div');row.className='step';row.innerHTML=`<div class="step-index">01</div><div class="action-wrap"><label>操作</label><select class="action">${Object.entries(actions).map(([key,name])=>`<option value="${key}">${name}</option>`).join('')}</select></div><div class="selector-wrap"><label>定位器</label><input class="selector" placeholder="例如 button 或 #submit"></div><div class="value-wrap"><label>内容 / 路径</label><input class="value" placeholder="文本或 /path"></div><button class="remove" title="删除步骤" aria-label="删除步骤">×</button>`;row.querySelector('.action').value=step.action;row.querySelector('.selector').value=step.selector||'';row.querySelector('.value').value=step.value||'';const update=()=>{row.querySelector('.selector-wrap').classList.toggle('hidden',step.action==='goto');row.querySelector('.value-wrap').classList.toggle('hidden',!['goto','fill','assertText'].includes(step.action));[...steps.querySelectorAll('.step-index')].forEach((item,index)=>item.textContent=String(index+1).padStart(2,'0'));stepCount.textContent=`${steps.querySelectorAll('.step').length} 个步骤`};row.querySelector('.action').addEventListener('change',event=>{step.action=event.target.value;update()});row.querySelector('.remove').addEventListener('click',()=>{row.remove();update();updateCaseDraftState()});steps.append(row);update()}
     /** 将 DOM 编辑状态序列化为 API 接受的受限用例结构。 */
-    function readEditor(){const name=document.querySelector('#caseName').value.trim();const items=[...steps.querySelectorAll('.step')].map(row=>({action:row.querySelector('.action').value,selector:row.querySelector('.selector').value.trim(),value:row.querySelector('.value').value}));const id=currentId||(crypto.randomUUID?crypto.randomUUID().slice(0,8):Date.now().toString(36));if(editorMode==='semantic'){return{id,name,mode:'semantic',prompt:document.querySelector('#casePrompt').value.trim()}}return{id,name,mode:'manual',steps:items}}
+    function readEditor(){
+      const name=document.querySelector('#caseName').value.trim();
+      if(editorMode==='semantic'){
+        return {id:editorDraftId,name,mode:'semantic',prompt:document.querySelector('#casePrompt').value.trim()};
+      }
+      const items=[...steps.querySelectorAll('.step')].map(row=>{
+        const action=row.querySelector('.action').value;
+        return {
+          action,
+          selector:action==='goto'?'':row.querySelector('.selector').value.trim(),
+          value:['goto','fill','assertText'].includes(action)?row.querySelector('.value').value:'',
+        };
+      });
+      return {id:editorDraftId,name,mode:'manual',steps:items};
+    }
+
+    /** 比较两种用例表达方式各自的有效内容，隐藏字段与对象字段顺序不会误报。 */
+    function caseFingerprint(testCase){
+      const semantic=testCase.mode==='semantic';
+      const content=semantic?(testCase.prompt||'').trim():(testCase.steps||[]).map(({action,selector,value})=>[
+        action,action==='goto'?'':(selector||'').trim(),['goto','fill','assertText'].includes(action)?value:'',
+      ]);
+      return JSON.stringify([testCase.name.trim(),semantic,content]);
+    }
+
+    /** 仅在表单与保存版相同时提供直接运行，确保操作名称符合实际行为。 */
+    function updateCaseDraftState(){
+      const dirty=!savedEditor||caseFingerprint(readEditor())!==caseFingerprint(savedEditor);
+      document.querySelector('#caseDraftState').textContent=!editorDraftId?'用例不存在':dirty?'未保存':'已保存';
+      document.querySelector('#runCaseLabel').textContent=dirty?'保存并运行':'运行当前用例';
+      for(const id of ['runCase','saveCase'])document.getElementById(id).disabled=editorSubmitting||!editorDraftId;
+      return dirty;
+    }
+
     /** 切换语义与手工编辑区；共享 tab 不随内容隐藏，并同步高亮与无障碍选中状态。 */
     function setEditorMode(mode){editorMode=mode;const heading=steps.previousElementSibling;const helper=steps.nextElementSibling;steps.hidden=mode==='semantic';if(heading)heading.hidden=mode==='semantic';if(helper)helper.hidden=mode==='semantic';document.querySelector('#semanticEditor').hidden=mode!=='semantic';document.querySelector('#addStep').hidden=mode==='semantic';const semanticTab=document.querySelector('#semanticMode'),manualTab=document.querySelector('#manualMode');semanticTab.className=mode==='semantic'?'primary-button':'secondary-button';manualTab.className=mode==='manual'?'primary-button':'secondary-button';semanticTab.setAttribute('aria-selected',String(mode==='semantic'));manualTab.setAttribute('aria-selected',String(mode==='manual'))}
     /** 将指定用例载入表单并恢复其表达方式；无 ID 的新用例默认采用语义描述。 */
-    function selectCase(testCase){currentId=testCase?.id||null;document.querySelector('#caseName').value=testCase?.name||'';document.querySelector('#casePrompt').value=testCase?.prompt||'';steps.replaceChildren();(testCase?.steps||[{action:'goto',selector:'',value:'/dashboard'}]).forEach(step=>stepRow(step));setEditorMode(testCase?(testCase.mode==='manual'?'manual':'semantic'):'semantic');status.textContent=''}
+    function selectCase(testCase,missing=false){
+      editorDraftId=missing?null:testCase?.id||(crypto.randomUUID?.()||Date.now().toString(36));
+      savedEditor=testCase||null;
+      document.querySelector('#caseName').value=testCase?.name||'';
+      document.querySelector('#casePrompt').value=testCase?.prompt||'';
+      steps.replaceChildren();
+      (testCase?.steps?.length?testCase.steps:[{action:'goto',selector:'',value:'/dashboard'}]).forEach(step=>stepRow(step));
+      setEditorMode(testCase?.mode==='manual'?'manual':'semantic');
+      consoleRuns.delete(caseConsole);
+      caseConsole.controls.hidden=true;
+      output.textContent='保存用例后可以从编辑页执行单次验证。';
+      document.querySelector('#caseCatalogStatus').hidden=true;
+      status.textContent=missing?'找不到此用例，请返回列表后重试。':'';
+      updateCaseDraftState();
+    }
+
     /** 在列表页用安全文本节点呈现摘要，编辑动作通过 URL 打开单独页面。 */
     function renderCase(testCase){const row=document.createElement('article');row.className='catalog-row';row.innerHTML='<i class="case-status-dot"></i><div class="catalog-row-main"><div class="catalog-row-name"></div><div class="catalog-row-meta"></div></div><button class="secondary-button">编辑</button>';row.querySelector('.catalog-row-name').textContent=testCase.name;row.querySelector('.catalog-row-meta').textContent=testCase.mode==='semantic'?'Midscene 语义用例 · 已保存':`${testCase.steps.length} 个步骤 · 已保存`;row.querySelector('button').addEventListener('click',()=>showRoute(`/cases/edit/${testCase.id}`));row.addEventListener('dblclick',()=>showRoute(`/cases/edit/${testCase.id}`));list.append(row)}
     /** 存储页仅展示持久化摘要；编辑仍统一进入独立编辑路由。 */
     function renderStorage(){const target=document.querySelector('#storageList');target.replaceChildren();cases.forEach(testCase=>{const row=document.createElement('div');row.className='storage-row';const name=document.createElement('strong');name.textContent=testCase.name;const meta=document.createElement('span');meta.textContent=testCase.mode==='semantic'?`Midscene 语义 · ID ${testCase.id}`:`${testCase.steps.length} 步骤 · ID ${testCase.id}`;row.append(name,meta);target.append(row)});if(!cases.length){const empty=document.createElement('div');empty.className='combination-empty';empty.textContent='存储库为空。新建并保存用例后，它会出现在这里。';target.append(empty)}}
     /** 将浏览器地址解析为工作台内部路由；file:// 预览通过 hash 避免非法改写路径。 */
     function readRoute(){return location.protocol==='file:'?(location.hash.slice(1)||'/cases'):location.pathname}
-    /** 根据路由切换视图，离开设置页时退出环境弹窗；本地文件预览通过 hash 同步。 */
-    function showRoute(path,{push=true}={}){const editMatch=path.match(/^\/cases\/edit\/(new|[a-z0-9-]+)$/);const known=['/cases','/workflows','/storage','/reports','/settings'];const route=editMatch?path:(known.includes(path)?path:'/cases');if(location.protocol==='file:'){if(push&&location.hash!==`#${route}`)location.hash=route;else if(!push&&location.hash!==`#${route}`)history.replaceState({},'',`${location.pathname}${location.search}#${route}`)}else if(push&&location.pathname!==route)history.pushState({},'',route);else if(!push&&location.pathname!==route)history.replaceState({},'',route);const view=editMatch?'editor':route==='/cases'?'list':route.slice(1);if(view!=='settings'&&environmentDialog.open)environmentDialog.close();document.querySelectorAll('.page-view[data-page]').forEach(page=>{page.hidden=page.dataset.page!==view});document.querySelectorAll('.nav-item[data-path]').forEach(item=>{const active=item.dataset.view===view;item.classList.toggle('active',active);if(active)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current')});if(view==='reports')loadHistory();if(editMatch){const id=editMatch[1];const testCase=id==='new'?null:cases.find(item=>item.id===id);if(id==='new'||testCase)selectCase(testCase);else{document.querySelector('#caseName').value='';steps.replaceChildren();status.textContent='找不到此用例，请返回列表后重试。'}}}
+    /** 根据独立路由切换页面；本地文件预览以 hash 保存同一套页面状态。 */
+    function showRoute(path,{push=true,hydrateEditor=true}={}){const editMatch=path.match(/^\/cases\/edit\/(new|[a-z0-9-]+)$/);const known=['/cases','/workflows','/storage','/reports','/settings'];const route=editMatch?path:(known.includes(path)?path:'/cases');if(location.protocol==='file:'){if(push&&location.hash!==`#${route}`)location.hash=route;else if(!push&&location.hash!==`#${route}`)history.replaceState({},'',`${location.pathname}${location.search}#${route}`)}else if(push&&location.pathname!==route)history.pushState({},'',route);else if(!push&&location.pathname!==route)history.replaceState({},'',route);const view=editMatch?'editor':route==='/cases'?'list':route.slice(1);if(view!=='settings'&&environmentDialog.open)environmentDialog.close();document.querySelectorAll('.page-view[data-page]').forEach(page=>{page.hidden=page.dataset.page!==view});document.querySelectorAll('.nav-item[data-path]').forEach(item=>{const active=item.dataset.view===view;item.classList.toggle('active',active);if(active)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current')});if(view==='reports')loadHistory();if(editMatch&&hydrateEditor){const id=editMatch[1];const testCase=cases.find(item=>item.id===id);selectCase(testCase,id!=='new'&&!testCase)}}
     /** 按工作流的可编辑模块动态分组，使用 textContent 避免用户命名被当作 HTML。 */
     function renderWorkflowList(){const target=document.querySelector('#workflowList');const datalist=document.querySelector('#workflowModules');target.replaceChildren();datalist.replaceChildren();const groups=new Map();for(const workflow of workflows){const moduleName=workflow.module||'未分类';if(!groups.has(moduleName))groups.set(moduleName,[]);groups.get(moduleName).push(workflow)}for(const moduleName of groups.keys()){const option=document.createElement('option');option.value=moduleName;datalist.append(option)}for(const [moduleName,items] of groups){const group=document.createElement('section');group.className='workflow-module';const heading=document.createElement('div');heading.className='workflow-module-head';const name=document.createElement('strong');name.textContent=moduleName;const count=document.createElement('span');count.textContent=`${items.length} 个工作流`;heading.append(name,count);group.append(heading);for(const workflow of items){const card=document.createElement('article');card.className='workflow-card';const main=document.createElement('div');main.className='workflow-card-main';const title=document.createElement('strong');title.textContent=workflow.name;const meta=document.createElement('span');meta.textContent=`${workflow.caseIds.length} 个用例 · 按勾选顺序执行`;main.append(title,meta);const actions=document.createElement('div');actions.className='workflow-card-actions';const edit=document.createElement('button');edit.className='secondary-button';edit.textContent='编辑';edit.addEventListener('click',()=>loadWorkflow(workflow));const run=document.createElement('button');run.className='primary-button';run.textContent='运行';run.addEventListener('click',()=>runWorkflow(workflow));actions.append(edit,run);card.append(main,actions);group.append(card)}target.append(group)}if(!workflows.length){const empty=document.createElement('div');empty.className='workflow-empty';empty.textContent='还没有工作流。先选择用例、填写名称和功能模块，然后保存。';target.append(empty)}}
     /** 将用例勾选状态同步到表单摘要；每条工作流最少包含两个不同用例。 */
@@ -564,7 +612,7 @@
     }
 
     /** 重新加载目录及运行环境，并同步环境与用例筛选。 */
-    async function refresh(){const bootstrap=await api('/api/bootstrap');environments=bootstrap.environments||[];supportedModelFamilies=bootstrap.model_families||[];renderEnvironments();cases=(await api('/api/cases')).cases;workflows=(await api('/api/workflows')).workflows;list.replaceChildren();cases.forEach(renderCase);document.querySelector('#totalCases').firstChild.textContent=`${cases.length} `;document.querySelector('#libraryCount').textContent=`${cases.length} 个用例`;document.querySelector('#navCaseCount').textContent=cases.length;document.querySelector('#storageCount').textContent=`${cases.length}`;for(const id of selectedWorkflowCases)if(!cases.some(item=>item.id===id))selectedWorkflowCases.delete(id);renderWorkflowCases();renderWorkflowList();renderStorage();if(!cases.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='用例列表为空，点击“新建用例”开始。';list.append(empty)}renderHistoryFilters();loadRunStats();if(readRoute().startsWith('/cases/edit/'))showRoute(readRoute(),{push:false})}
+    async function refresh({hydrateEditor=true}={}){const bootstrap=await api('/api/bootstrap');environments=bootstrap.environments||[];supportedModelFamilies=bootstrap.model_families||[];renderEnvironments();cases=(await api('/api/cases')).cases;workflows=(await api('/api/workflows')).workflows;list.replaceChildren();cases.forEach(renderCase);document.querySelector('#totalCases').firstChild.textContent=`${cases.length} `;document.querySelector('#libraryCount').textContent=`${cases.length} 个用例`;document.querySelector('#navCaseCount').textContent=cases.length;document.querySelector('#storageCount').textContent=`${cases.length}`;for(const id of selectedWorkflowCases)if(!cases.some(item=>item.id===id))selectedWorkflowCases.delete(id);renderWorkflowCases();renderWorkflowList();renderStorage();if(!cases.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='用例列表为空，点击“新建用例”开始。';list.append(empty)}renderHistoryFilters();loadRunStats();if(hydrateEditor&&readRoute().startsWith('/cases/edit/'))showRoute(readRoute(),{push:false})}
     // 搜索只过滤目录行，不改动存储数据；编辑页与存储页因此保持独立职责。
     document.querySelector('#caseSearch').addEventListener('input',event=>{const keyword=event.target.value.trim().toLowerCase();[...list.querySelectorAll('.catalog-row')].forEach(item=>item.hidden=!item.textContent.toLowerCase().includes(keyword))});
     // 侧边主导航和用例子标签都写入 URL，深链与浏览器历史共享同一渲染入口。
@@ -574,21 +622,65 @@
     window.addEventListener('hashchange',()=>{if(location.protocol==='file:')showRoute(readRoute(),{push:false})});
     document.querySelector('#newCase').addEventListener('click',()=>showRoute('/cases/edit/new'));
     document.querySelector('#backToCases').addEventListener('click',()=>showRoute('/cases'));
-    document.querySelector('#semanticMode').addEventListener('click',()=>{setEditorMode('semantic');status.textContent='已切换到语义描述模式，保存后由 Midscene 执行'});
-    document.querySelector('#manualMode').addEventListener('click',()=>{setEditorMode('manual');status.textContent='已切换到手工步骤模式'});
-    document.querySelector('#addStep').addEventListener('click',()=>{setEditorMode('manual');stepRow({action:'assertVisible',selector:'h1',value:''})});
-    document.querySelector('#saveCase').addEventListener('click',async()=>{try{const draft=readEditor();const saved=await api('/api/cases',draft);currentId=draft.id;await refresh();showRoute(`/cases/edit/${currentId}`,{push:false});status.textContent='✓ 用例已保存，可以开始运行'}catch(error){status.textContent=error.message}});
-    // 单用例与工作流使用同一后台执行和进度查询入口。
-    document.querySelector('#runCase').addEventListener('click',async event=>{
-      const button=event.currentTarget;
-      button.disabled=true;
-      try{
-        const testCase=readEditor();
-        if(!cases.some(item=>item.id===testCase.id))throw new Error('请先保存用例，再运行。');
-        await startConsoleRun(caseConsole,{id:testCase.id,environmentId:currentEnvironmentId});
-      }catch(error){status.textContent=error.message}
-      finally{button.disabled=false}
+    document.querySelector('#semanticMode').addEventListener('click',()=>{setEditorMode('semantic');updateCaseDraftState()});
+    document.querySelector('#manualMode').addEventListener('click',()=>{setEditorMode('manual');updateCaseDraftState()});
+    document.querySelector('#addStep').addEventListener('click',()=>{
+      setEditorMode('manual');stepRow({action:'assertVisible',selector:'h1',value:''});updateCaseDraftState();
     });
+    for(const event of ['input','change'])document.querySelector('[data-page="editor"]').addEventListener(event,updateCaseDraftState);
+
+    /** 保存响应只更新当前编辑的基线，提交期间换页或继续输入不会覆盖草稿。 */
+    function acknowledgeSavedCase(savedCase,draftId){
+      if(!savedCase||draftId!==editorDraftId||!readRoute().startsWith('/cases/edit/'))return false;
+      savedEditor=savedCase;
+      showRoute(`/cases/edit/${savedCase.id}`,{push:false,hydrateEditor:false});
+      updateCaseDraftState();
+      return true;
+    }
+
+    /** 列表读取失败时保留成功的保存与运行状态，只提示列表仍需刷新。 */
+    async function refreshSavedCaseCatalog(draftId){
+      const feedback=document.querySelector('#caseCatalogStatus');
+      try{
+        await refresh({hydrateEditor:false});
+        if(editorDraftId===draftId)feedback.hidden=true;
+      }catch{
+        if(editorDraftId===draftId){
+          feedback.textContent='用例已保存，列表暂时无法刷新。';
+          feedback.hidden=false;
+        }
+      }
+    }
+
+    /** 两个提交动作共用状态锁；运行带上可见草稿或已保存版本。 */
+    async function submitEditor(run){
+      const draft=readEditor();
+      const dirty=updateCaseDraftState();
+      const caseVersion=savedEditor?.case_version;
+      if(editorSubmitting||!editorDraftId)return;
+      editorSubmitting=true;
+      updateCaseDraftState();
+      try{
+        if(run){
+          const payload=dirty?{draft,caseVersion}:{caseVersion};
+          const ticket=await api('/api/runs',{...payload,id:draft.id,environmentId:currentEnvironmentId});
+          if(acknowledgeSavedCase(ticket.savedCase,draft.id))void refreshSavedCaseCatalog(draft.id);
+          if(editorDraftId===draft.id&&readRoute().startsWith('/cases/edit/'))observeConsoleRun(caseConsole,ticket.runId);
+        }else{
+          const {savedCase}=await api('/api/cases',{...draft,caseVersion});
+          if(acknowledgeSavedCase(savedCase,draft.id))status.textContent='✓ 用例已保存';
+          await refreshSavedCaseCatalog(draft.id);
+        }
+      }catch(error){
+        if(editorDraftId===draft.id&&readRoute().startsWith('/cases/edit/'))status.textContent=error.message;
+      }finally{
+        editorSubmitting=false;
+        updateCaseDraftState();
+      }
+    }
+
+    document.querySelector('#saveCase').addEventListener('click',()=>submitEditor(false));
+    document.querySelector('#runCase').addEventListener('click',()=>submitEditor(true));
     // 选择执行目标与编辑配置相互独立，避免切换选择器时覆盖弹窗草稿。
     environmentSelect.addEventListener('change',event=>{currentEnvironmentId=event.target.value});
     newEnvironmentButton.addEventListener('click',()=>openEnvironmentDialog());

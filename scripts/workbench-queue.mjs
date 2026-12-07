@@ -40,15 +40,15 @@ export function createRunQueue(ownerId, waiting) {
     wake,
 
     /** 同时返回查询编号和完成通知，旧 API 可以继续等待同步结果。 */
-    async submit(name, environment, cases, retryOf) {
+    async submit(job) {
       if (closed) throw new Error('工作台正在关闭。');
-      const id = await createRun(ownerId, name, environment, cases, retryOf);
+      const { id, savedCase, snapshots } = await createRun(ownerId, job);
       let complete;
       const completion = new Promise((resolve) => { complete = resolve; });
       if (closed) complete({ runId: id, passed: false, output: '任务将在工作台重启后执行。' });
-      else waiting.push({ id, environment, cases, complete });
+      else waiting.push({ id, environment: job.environment, cases: snapshots, complete });
       wake();
-      return { id, completion };
+      return { id, completion, savedCase };
     },
 
     /** 排队任务直接取消；已开始的任务先结束进程树，再结算运行状态。 */

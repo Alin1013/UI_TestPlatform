@@ -1,15 +1,15 @@
 // PostgreSQL 运行台账：保存执行时快照并为报告页提供与密钥无关的结果视图。
-import { getPool } from './workbench-db.mjs';
+import { getPool, withWorkbenchTransaction, writeCase } from './workbench-db.mjs';
 
 const runFields = `r.id, r.name, r.environment_id, r.environment_name, r.status,
   r.failure_reason, r.has_report, r.retry_of, r.created_at, r.started_at, r.finished_at,
   (EXTRACT(EPOCH FROM (r.finished_at - r.started_at)) * 1000)::int AS duration_ms`;
 
-/** 原子创建运行和所有待执行用例，保证历史里不会出现半套工作流。 */
-export async function createRun(ownerId, name, environment, cases, retryOf = null) {
-  const client = await getPool().connect();
-  try {
-    await client.query('BEGIN');
+/** 提交运行快照；保存并运行时，草稿、运行与逐用例快照一起提交。 */
+export async function createRun(ownerId, { name, environment, cases, retryOf = null, draft, caseVersion }) {
+  return withWorkbenchTransaction(async (client) => {
+    const savedCase = draft ? await writeCase(client, ownerId, draft, caseVersion) : null;
+    const snapshots = savedCase ? [savedCase] : cases;
     const { rows: [run] } = await client.query(
       `INSERT INTO workbench_runs (owner_id, name, environment_id, environment_name, environment_snapshot, status, retry_of)
        VALUES ($1, $2, $3, $4, $5, 'queued', $6) RETURNING id`,
@@ -19,16 +19,10 @@ export async function createRun(ownerId, name, environment, cases, retryOf = nul
       `INSERT INTO workbench_run_cases (run_id, position, case_id, name, case_snapshot)
        SELECT $1, ordinality - 1, item->>'id', item->>'name', item
        FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS items(item, ordinality)`,
-      [run.id, JSON.stringify(cases)],
+      [run.id, JSON.stringify(snapshots)],
     );
-    await client.query('COMMIT');
-    return run.id;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+    return { id: run.id, savedCase, snapshots };
+  });
 }
 
 /** 按运行时环境与用例标识筛选，匹配用例后仍展示整次运行。 */
