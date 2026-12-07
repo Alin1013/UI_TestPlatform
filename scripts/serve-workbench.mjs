@@ -9,6 +9,7 @@ import dotenv from 'dotenv';
 import {
   findCases,
   getBootstrap,
+  getEnvironmentApiKey,
   getPool,
   initializeDatabase,
   listCases,
@@ -19,8 +20,11 @@ import {
 } from './workbench-db.mjs';
 
 import { getRetrySnapshot, getRun, getRunStats, listRuns, lockRunQueue, recoverRunQueue } from './workbench-runs-db.mjs';
-import { runDirectory, SUPPORTED_MODEL_FAMILIES } from './workbench-runner.mjs';
+import { runDirectory } from './workbench-runner.mjs';
 import { createRunQueue } from './workbench-queue.mjs';
+import {
+  discoverModels, matchModelFamily, ModelGatewayError, normalizeModelApiKey, normalizeModelGateway, SUPPORTED_MODEL_FAMILIES,
+} from './workbench-models.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.WORKBENCH_PORT || 4174);
@@ -57,18 +61,52 @@ function validateCase(testCase) {
       && (step.action === 'goto' || (typeof step.selector === 'string' && step.selector.length <= 500)));
 }
 
-/** 校验前端可编辑的环境配置；API key 仍只保留在服务端进程环境。 */
+/** 校验前端可编辑的环境配置；网关 URL 和凭据随后单独规范化。 */
 function validateEnvironment(environment) {
   return Boolean(environment
-    && (!environment.id || /^[0-9a-f-]{36}$/i.test(environment.id))
+    && (environment.id == null || (typeof environment.id === 'string' && uuid.test(environment.id)))
     && typeof environment.name === 'string' && environment.name.trim() && environment.name.length <= 80
     && typeof environment.base_url === 'string' && /^https?:\/\/[^\s]+$/i.test(environment.base_url)
     && Array.isArray(environment.allowed_hosts) && environment.allowed_hosts.every((host) => typeof host === 'string' && /^[a-z0-9.-]+$/i.test(host))
     && (environment.workers === null || environment.workers === undefined || (Number.isInteger(environment.workers) && environment.workers > 0))
-    && (!environment.openai_base_url || /^https?:\/\/[^\s]+$/i.test(environment.openai_base_url))
-    && (!environment.midscene_model_name || environment.midscene_model_name.length <= 120)
-    && (!environment.midscene_model_family || (typeof environment.midscene_model_family === 'string'
-      && SUPPORTED_MODEL_FAMILIES.has(environment.midscene_model_family.trim()))));
+    && (environment.midscene_model_name == null || (typeof environment.midscene_model_name === 'string' && environment.midscene_model_name.length <= 120))
+    && (environment.midscene_model_family == null || (typeof environment.midscene_model_family === 'string'
+      && (!environment.midscene_model_family.trim() || SUPPORTED_MODEL_FAMILIES.has(environment.midscene_model_family.trim())))));
+}
+
+/** 凭据接口仅接受本机工作台发出的 JSON 请求，避免外部页面触发跨站请求。 */
+function acceptsEnvironmentRequest(request) {
+  const { host, origin } = request.headers;
+  const originMatches = !origin || origin === `http://${host}`;
+  return originMatches && (host === `127.0.0.1:${port}` || host === `localhost:${port}`)
+    && request.headers['content-type']?.split(';')[0].trim().toLowerCase() === 'application/json';
+}
+
+/** 复用数据库中绑定当前地址的密钥，或者使用用户这次输入的新密钥。 */
+async function fetchEnvironmentModels(userId, input) {
+  if (!input || (input.id != null && (typeof input.id !== 'string' || !uuid.test(input.id)))) {
+    throw new ModelGatewayError('运行环境编号无效。');
+  }
+  const gateway = normalizeModelGateway(input.openai_base_url);
+  const enteredKey = normalizeModelApiKey(input.openai_api_key);
+  const apiKey = enteredKey || (gateway && input.id ? await getEnvironmentApiKey(userId, input.id, gateway) : '');
+  return discoverModels(gateway, apiKey);
+}
+
+/** 保存时也执行模型族匹配，支持对网关别名显式指定 Midscene 模型族。 */
+async function persistEnvironment(userId, input) {
+  if (!validateEnvironment(input)) throw new ModelGatewayError('环境配置不正确，请检查名称、地址、并发数和模型。', 400);
+  const gateway = normalizeModelGateway(input.openai_base_url);
+  const apiKey = normalizeModelApiKey(input.openai_api_key);
+  const modelName = input.midscene_model_name?.trim() || '';
+  const modelFamily = input.midscene_model_family?.trim() || matchModelFamily(modelName);
+  if (apiKey && !(gateway && modelName && modelFamily)) {
+    throw new ModelGatewayError('请填写 API URL，选择模型及其 Midscene 模型族后再保存密钥。', 400);
+  }
+  const environmentId = await saveEnvironment(userId, {
+    ...input, openai_base_url: gateway, openai_api_key: apiKey, midscene_model_name: modelName, midscene_model_family: modelFamily,
+  });
+  return { ...await getBootstrap(userId), environmentId };
 }
 
 /** 发送 JSON 响应，统一 API 的编码和错误格式。 */
@@ -211,11 +249,21 @@ async function handleRequest(request, response) {
     await saveCase(currentUser.id, testCase);
     sendJson(response, 200, { cases: await listCases(currentUser.id) }); return;
   }
-  if (request.method === 'POST' && url.pathname === '/api/environments') {
-    const environment = await requestJson(request);
-    if (!validateEnvironment(environment)) { sendJson(response, 400, { error: '环境配置不正确，请检查名称、地址和并发数。' }); return; }
-    await saveEnvironment(currentUser.id, environment);
-    sendJson(response, 200, await getBootstrap(currentUser.id)); return;
+  if (request.method === 'POST' && (url.pathname === '/api/environments' || url.pathname === '/api/environments/models')) {
+    response.setHeader('cache-control', 'no-store');
+    if (!acceptsEnvironmentRequest(request)) { sendJson(response, 400, { error: '请从本机工作台提交 JSON 配置。' }); return; }
+    const input = await requestJson(request).catch(() => null);
+    try {
+      const result = url.pathname.endsWith('/models')
+        ? await fetchEnvironmentModels(currentUser.id, input)
+        : await persistEnvironment(currentUser.id, input);
+      sendJson(response, 200, result);
+    } catch (error) {
+      // 网关错误已脱敏；数据库和其他内部异常不直接返回给浏览器。
+      if (error instanceof ModelGatewayError) sendJson(response, error.status, { error: error.message });
+      else sendJson(response, 500, { error: '无法处理环境配置，请检查工作台数据库或重新填写模型 API Key。' });
+    }
+    return;
   }
   if (request.method === 'GET' && url.pathname === '/api/workflows') {
     sendJson(response, 200, { workflows: await listWorkflows(currentUser.id) }); return;

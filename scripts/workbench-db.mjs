@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { decryptModelApiKey, encryptModelApiKey } from './workbench-credentials.mjs';
+import { ModelGatewayError, SUPPORTED_MODEL_FAMILIES } from './workbench-models.mjs';
 
 const { Pool } = pg;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -54,39 +56,79 @@ function parseWorkers(value) {
   return Number.isInteger(workers) && workers > 0 ? workers : null;
 }
 
-/** 获取当前用户及其环境列表，前端启动时使用该快照初始化选择器。 */
+/** 获取当前用户及其环境列表，凭据只以存在标记供前端渲染。 */
 export async function getBootstrap(userId) {
   const database = getPool();
   const [user, environments] = await Promise.all([
     database.query('SELECT id, email, display_name, role FROM users WHERE id = $1', [userId]),
-    database.query(`SELECT id, name, base_url, allowed_hosts, workers, openai_base_url, midscene_model_name, midscene_model_family, is_default, updated_at
+    database.query(`SELECT id, name, base_url, allowed_hosts, workers, openai_base_url, midscene_model_name, midscene_model_family, is_default, updated_at,
+                      openai_api_key_encrypted IS NOT NULL AS has_openai_api_key
                     FROM environments WHERE created_by = $1 ORDER BY is_default DESC, name`, [userId]),
   ]);
-  return { user: user.rows[0], environments: environments.rows };
+  return { user: user.rows[0], environments: environments.rows, model_families: [...SUPPORTED_MODEL_FAMILIES] };
+}
+
+/** 模型发现只复用当前用户同一网关的密钥，避免把旧凭据发送到修改后的地址。 */
+export async function getEnvironmentApiKey(userId, environmentId, gateway) {
+  const { rows: [environment] } = await getPool().query(
+    'SELECT openai_api_key_encrypted FROM environments WHERE created_by = $1 AND id = $2 AND openai_base_url = $3',
+    [userId, environmentId, gateway],
+  );
+  return decryptModelApiKey(environment?.openai_api_key_encrypted);
+}
+
+/** 执行时按运行所属环境取最新凭据；凭据轮换不改动历史环境快照。 */
+export async function getRunApiKey(runId, gateway) {
+  const { rows: [environment] } = await getPool().query(
+    `SELECT e.openai_api_key_encrypted FROM workbench_runs r
+       JOIN environments e ON e.id = r.environment_id AND e.created_by = r.owner_id
+     WHERE r.id = $1 AND e.openai_base_url = $2`, [runId, gateway],
+  );
+  return decryptModelApiKey(environment?.openai_api_key_encrypted);
 }
 
 /** 保存运行环境配置；默认环境切换在同一事务中完成，保证始终最多一个默认项。 */
 export async function saveEnvironment(userId, environment) {
+  const encryptedKey = environment.openai_api_key ? await encryptModelApiKey(environment.openai_api_key) : null;
   const database = getPool();
   const client = await database.connect();
   try {
     await client.query('BEGIN');
+    // 按用户串行保存，防止两个并发请求同时切换默认环境。
+    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    if (environment.id && environment.openai_base_url && !encryptedKey) {
+      const { rows: [saved] } = await client.query(
+        `SELECT openai_base_url FROM environments
+         WHERE id = $1 AND created_by = $2 AND openai_api_key_encrypted IS NOT NULL`, [environment.id, userId],
+      );
+      // 避免保存新网关时意外丢失可用密钥；清空整个网关配置仍可解除凭据绑定。
+      if (saved && saved.openai_base_url !== environment.openai_base_url) {
+        throw new ModelGatewayError('API URL 已更改，请填写新网关的 API Key。');
+      }
+      if (saved && !(environment.midscene_model_name && environment.midscene_model_family)) {
+        throw new ModelGatewayError('请为已配置密钥选择模型及其 Midscene 模型族。');
+      }
+    }
     if (environment.is_default) await client.query('UPDATE environments SET is_default = false WHERE created_by = $1', [userId]);
     const result = await client.query(
-      `INSERT INTO environments (id, name, base_url, allowed_hosts, workers, openai_base_url, midscene_model_name, midscene_model_family, is_default, created_by)
-       VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      // 留空时只保留原网关的密钥，切换网关后原密钥随配置解除绑定。
+      `INSERT INTO environments (id, name, base_url, allowed_hosts, workers, openai_base_url, midscene_model_name, midscene_model_family, is_default, created_by, openai_api_key_encrypted)
+       VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, base_url = EXCLUDED.base_url,
          allowed_hosts = EXCLUDED.allowed_hosts, workers = EXCLUDED.workers, openai_base_url = EXCLUDED.openai_base_url,
+         openai_api_key_encrypted = COALESCE(EXCLUDED.openai_api_key_encrypted,
+           CASE WHEN environments.openai_base_url = EXCLUDED.openai_base_url THEN environments.openai_api_key_encrypted END),
          midscene_model_name = EXCLUDED.midscene_model_name, midscene_model_family = EXCLUDED.midscene_model_family,
          is_default = EXCLUDED.is_default, updated_at = now()
        WHERE environments.created_by = EXCLUDED.created_by
-       RETURNING id, name, base_url, allowed_hosts, workers, openai_base_url, midscene_model_name, midscene_model_family, is_default, updated_at`,
+       RETURNING id`,
       [environment.id || null, environment.name, environment.base_url, environment.allowed_hosts, environment.workers || null,
         environment.openai_base_url || null, environment.midscene_model_name || null, environment.midscene_model_family || null,
-        Boolean(environment.is_default), userId],
+        Boolean(environment.is_default), userId, encryptedKey],
     );
+    if (!result.rowCount) throw new Error('找不到可编辑的运行环境。');
     await client.query('COMMIT');
-    return result.rows[0];
+    return result.rows[0].id;
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

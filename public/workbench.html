@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <!-- 工作台页面承载用例编辑与运行；表达方式切换在两种编辑区间保持常驻。 -->
+  <!-- 工作台页面承载用例编辑与运行；环境弹窗负责网关模型发现和运行配置。 -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
   <title>TestFlow · UI 自动化工作台</title>
@@ -58,9 +58,15 @@
     .environment-field.wide,.environment-help{grid-column:1/-1}
     .environment-field label,.environment-check{color:#596377;font-size:12px;font-weight:650}
     .environment-field input{min-width:0;width:100%;height:36px;padding:0 9px;border:1px solid var(--line);border-radius:7px;color:var(--ink);font-size:12px}
-    .environment-field input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    /* 网关可能返回较长的模型标识，选择框宽度受表单列约束。 */
+    .environment-field{min-width:0}
+    .environment-field select{width:100%;min-width:0;height:36px;padding:0 9px;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:#fff;font-size:12px}
+    .environment-field input:focus-visible,.environment-field select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    .environment-discovery{display:flex;align-items:center;flex-wrap:wrap;gap:8px;grid-column:1/-1}
+    .environment-discovery[hidden]{display:none}
+    .environment-discovery button:disabled{cursor:default}
     .environment-field input[readonly]{background:#f7f8fc}
-    .environment-field input[readonly]::placeholder{color:transparent}
+    .environment-field input[readonly]:not([type=password])::placeholder{color:transparent}
     .environment-check{display:flex;align-items:center;gap:7px}
     .environment-check input{accent-color:var(--accent)}
     .environment-help{margin:0;color:#596377;font-size:12px;line-height:1.6}
@@ -120,7 +126,7 @@
           <div class="editor-body editor-mode">
             <div class="steps-heading"><div class="field-label">用例表达方式</div><span class="step-count">默认使用 Midscene 语义模型</span></div>
             <div class="editor-actions mode-tabs" id="editorModeTabs" role="tablist" aria-label="用例表达方式"><button class="primary-button" id="semanticMode" role="tab" aria-selected="true" aria-controls="semanticEditor" type="button">语义描述</button><button class="secondary-button" id="manualMode" role="tab" aria-selected="false" aria-controls="steps" type="button">手工步骤</button></div>
-            <div id="semanticEditor" class="semantic-editor"><label class="field-label" for="casePrompt">用自然语言描述要完成的操作和预期结果</label><textarea id="casePrompt" maxlength="4000" rows="6" placeholder="例如：打开登录页，使用测试账号登录，确认进入工作台并显示欢迎信息。不要提交、删除或修改真实业务数据。"></textarea><p class="helper">保存的是可重复执行的语义描述；运行时由 Midscene 根据当前页面规划并执行。执行需配置 OPENAI_API_KEY、MIDSCENE_MODEL_NAME 和模型族。</p></div>
+            <div id="semanticEditor" class="semantic-editor"><label class="field-label" for="casePrompt">用自然语言描述要完成的操作和预期结果</label><textarea id="casePrompt" maxlength="4000" rows="6" placeholder="例如：打开登录页，使用测试账号登录，确认进入工作台并显示欢迎信息。不要提交、删除或修改真实业务数据。"></textarea><p class="helper">保存的是可重复执行的语义描述；运行时由 Midscene 根据当前页面规划并执行。执行前请在运行设置中配置模型网关和 Midscene 模型。</p></div>
           </div>
           <div class="editor-body"><label class="field-label" for="caseName">用例名称 <span>最多 120 个字符</span></label><input class="name-input" id="caseName" maxlength="120" placeholder="例如：登录后显示工作台"><div class="steps-heading"><div class="field-label">测试步骤 <span class="step-count" id="stepCount">0 个步骤</span></div><span class="step-count">按顺序执行</span></div><div id="steps"></div><p class="helper">支持 <code>CSS</code>、<code>text=</code> 和 <code>role=</code> 定位器。路径仅接受站点内地址，目标主机由 <code>.env</code> 白名单保护。</p><div class="run-strip"><div class="run-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v4M5.6 6.6l2.8 2.8M3 13h4M5.6 19.4l2.8-2.8M18.4 6.6l-2.8 2.8M21 13h-4M18.4 19.4l-2.8-2.8"/><circle cx="12" cy="13" r="3"/></svg><span>运行前会校验步骤和目标地址</span></div><div class="run-actions"><a class="report-link" href="/reports">查看执行报告</a><button class="primary-button" id="runCase"><svg viewBox="0 0 24 24" fill="currentColor"><path d="m8 5 11 7-11 7z"/></svg>运行当前用例</button></div></div></div>
         </section>
@@ -168,11 +174,18 @@
               <div class="environment-field"><label for="environmentWorkers">Playwright workers</label><input id="environmentWorkers" type="number" min="1" placeholder="留空使用默认值"></div>
               <div class="environment-field wide"><label for="environmentBaseUrl">目标应用地址</label><input id="environmentBaseUrl" placeholder="https://test.example.com"></div>
               <div class="environment-field wide"><label for="environmentHosts">允许的主机（逗号分隔）</label><input id="environmentHosts" placeholder="test.example.com"></div>
-              <div class="environment-field"><label for="environmentOpenAI">OpenAI 兼容网关地址</label><input id="environmentOpenAI" placeholder="https://api.openai.com/v1"></div>
-              <div class="environment-field"><label for="environmentModel">视觉模型名称</label><input id="environmentModel" placeholder="例如：gpt-5.6 sol"></div>
-              <div class="environment-field"><label for="environmentModelFamily">Midscene 模型族</label><input id="environmentModelFamily" placeholder="例如：gpt-5"></div>
+              <!-- 密钥只进入提交和发现请求；详情仅呈现密钥的配置状态。 -->
+              <div class="environment-field"><label for="environmentOpenAI">API URL</label><input id="environmentOpenAI" type="url" placeholder="https://api.openai.com/v1" autocomplete="off" spellcheck="false"></div>
+              <div class="environment-field"><label for="environmentAPIKey">API Key</label><input id="environmentAPIKey" type="password" maxlength="4096" placeholder="输入网关 API Key" autocomplete="new-password"></div>
+              <div class="environment-discovery" id="environmentDiscovery" hidden><button class="secondary-button" id="discoverEnvironmentModels" type="button" disabled>获取模型</button><span id="environmentDiscoveryStatus" class="environment-status" role="status"></span></div>
+              <div class="environment-field">
+                <label id="environmentModelLabel" for="environmentModel">视觉模型名称</label>
+                <input id="environmentModel" maxlength="120" placeholder="例如：gpt-5">
+                <select id="environmentModels" hidden></select>
+              </div>
+              <div class="environment-field"><label for="environmentModelFamily">Midscene 模型族</label><select id="environmentModelFamily"><option value="">选择模型族</option></select></div>
               <label class="environment-check"><input id="environmentDefault" type="checkbox">默认运行环境</label>
-              <p class="environment-help" id="environmentHelp" hidden>外部目标须填写精确的允许主机。运行语义用例需要配置视觉模型名称和 Midscene 模型族。API 密钥由服务端环境变量提供。</p>
+              <p class="environment-help" id="environmentHelp" hidden>外部目标须填写精确的允许主机。填写 API URL 和 API Key 可获取模型列表。更换网关时请填写新网关的密钥。</p>
             </fieldset>
             <footer class="environment-actions">
               <span id="environmentDialogStatus" class="environment-status" role="status"></span>
@@ -193,6 +206,20 @@
     const environmentDialog=document.querySelector('#environmentDialog');
     const environmentForm=document.querySelector('#environmentForm');
     const environmentFields=document.querySelector('#environmentFields');
+    const environmentGateway=document.querySelector('#environmentOpenAI');
+    const environmentKey=document.querySelector('#environmentAPIKey');
+    const environmentModel=document.querySelector('#environmentModel');
+    const environmentModels=document.querySelector('#environmentModels');
+    const environmentModelFamily=document.querySelector('#environmentModelFamily');
+    const environmentDiscovery=document.querySelector('#environmentDiscovery');
+    const environmentDiscoveryStatus=document.querySelector('#environmentDiscoveryStatus');
+    const environmentDiscoverButton=document.querySelector('#discoverEnvironmentModels');
+    let supportedModelFamilies=[];
+    let discoveredModels=new Map();
+    let modelDiscoverySequence=0;
+    let modelDiscoveryPending=false;
+    let environmentModelGateway='';
+    let environmentKeyGateway='';
     const environmentListStatus=document.querySelector('#environmentListStatus');
     const environmentDialogStatus=document.querySelector('#environmentDialogStatus');
     const newEnvironmentButton=document.querySelector('#newEnvironment');
@@ -281,9 +308,13 @@
       document.querySelector('#environmentBaseUrl').value=environment?.base_url??'http://127.0.0.1:4173';
       document.querySelector('#environmentHosts').value=(environment?.allowed_hosts??[]).join(', ');
       document.querySelector('#environmentWorkers').value=environment?.workers??'';
-      document.querySelector('#environmentOpenAI').value=environment?.openai_base_url??'';
-      document.querySelector('#environmentModel').value=environment?.midscene_model_name??'';
-      document.querySelector('#environmentModelFamily').value=environment?.midscene_model_family??'';
+      environmentGateway.value=environment?.openai_base_url??'';
+      environmentModelGateway=modelGatewayIdentity(environmentGateway.value);
+      environmentKey.value='';
+      environmentKeyGateway='';
+      environmentModel.value=environment?.midscene_model_name??'';
+      renderModelFamilies(supportedModelFamilies,environment?.midscene_model_family??'');
+      resetModelDiscovery();
       document.querySelector('#environmentDefault').checked=Boolean(environment?.is_default);
       environmentListStatus.textContent='';
       environmentDialogStatus.textContent='';
@@ -300,9 +331,151 @@
       document.querySelector('#cancelEnvironment').textContent=editable?'取消':'关闭';
       editEnvironmentButton.hidden=editable;
       saveEnvironmentButton.hidden=!editable;
+      environmentDiscovery.hidden=!editable;
+      environmentModels.disabled=!editable;
+      environmentModelFamily.disabled=!editable;
+      updateEnvironmentDiscoveryControls();
     }
-    /** 读取运行设置表单并规范化数组、数字字段，交给服务端再次校验模型族和其他约束。 */
-    function readEnvironmentForm(){const workers=document.querySelector('#environmentWorkers').value.trim();return{id:editingEnvironmentId,name:document.querySelector('#environmentName').value.trim(),base_url:document.querySelector('#environmentBaseUrl').value.trim(),allowed_hosts:document.querySelector('#environmentHosts').value.split(',').map(host=>host.trim().toLowerCase()).filter(Boolean),workers:workers?Number(workers):null,openai_base_url:document.querySelector('#environmentOpenAI').value.trim(),midscene_model_name:document.querySelector('#environmentModel').value.trim(),midscene_model_family:document.querySelector('#environmentModelFamily').value.trim(),is_default:document.querySelector('#environmentDefault').checked}}
+    /** 将网关地址和常见接口地址对齐，仅用于判断凭据和模型配置是否仍属于同一网关。 */
+    function modelGatewayIdentity(value){
+      const input=value.trim();
+      try{
+        const url=new URL(input);
+        if(url.username||url.password||url.search||url.hash)return input;
+        return url.origin+url.pathname.replace(/(?:\/+(?:models|chat\/completions|responses))*\/*$/i,'');
+      }catch{
+        return input;
+      }
+    }
+
+    /** 网关切换后重新选模型，防止同名部署沿用上一个网关的模型族。 */
+    function clearModelForChangedGateway(){
+      const gateway=modelGatewayIdentity(environmentGateway.value);
+      if(gateway===environmentModelGateway)return;
+      environmentModelGateway=gateway;
+      environmentModel.value='';
+      environmentModelFamily.value='';
+      // 已输入的密钥只发送给当时填写的网关，避免改地址时意外复用。
+      if(environmentKeyGateway&&environmentKeyGateway!==gateway){
+        environmentKey.value='';
+        environmentKeyGateway='';
+        updateEnvironmentDiscoveryControls();
+      }
+    }
+
+    /** 为当前网关整理凭据；切换地址后必须显式填写该网关的密钥。 */
+    function readModelCredentials(){
+      const openai_base_url=environmentGateway.value.trim();
+      const openai_api_key=environmentKey.value.trim();
+      const saved=environments.find(item=>item.id===editingEnvironmentId);
+      const hasSavedKey=Boolean(saved?.has_openai_api_key&&modelGatewayIdentity(openai_base_url)===modelGatewayIdentity(saved.openai_base_url||''));
+      return {id:editingEnvironmentId,openai_base_url,openai_api_key,hasSavedKey};
+    }
+
+    /** 同步读取按钮和密钥占位文本，展示当前连接是否已有可用凭据。 */
+    function updateEnvironmentDiscoveryControls(){
+      const {openai_base_url,openai_api_key,hasSavedKey}=readModelCredentials();
+      environmentKey.placeholder=hasSavedKey?'已配置，留空保留原密钥':'输入网关 API Key';
+      environmentDiscoverButton.disabled=environmentDiscovery.hidden||environmentFields.disabled||modelDiscoveryPending||!openai_base_url||!(openai_api_key||hasSavedKey);
+      saveEnvironmentButton.disabled=modelDiscoveryPending||environmentFields.disabled;
+    }
+
+    /** 旧环境仍可查看其模型族；新的选项以服务端安装的 Midscene 版本为准。 */
+    function renderModelFamilies(families,selected=''){
+      environmentModelFamily.replaceChildren(new Option('选择模型族',''));
+      for(const family of families)environmentModelFamily.add(new Option(family,family));
+      if(selected&&!families.includes(selected))environmentModelFamily.add(new Option(selected,selected));
+      environmentModelFamily.value=selected;
+    }
+
+    /** 清除旧网关的列表与等待状态，迟到的响应无法修改当前环境。 */
+    function resetModelDiscovery(){
+      modelDiscoverySequence++;
+      modelDiscoveryPending=false;
+      discoveredModels.clear();
+      environmentModels.replaceChildren();
+      environmentModels.hidden=true;
+      environmentModel.hidden=false;
+      document.querySelector('#environmentModelLabel').htmlFor=environmentModel.id;
+      environmentDiscoveryStatus.textContent='';
+      updateEnvironmentDiscoveryControls();
+    }
+
+    /** 已知模型自动采用网关发现时匹配的模型族；别名由用户选择适用的模型族。 */
+    function selectEnvironmentModel(modelId,previousFamily=''){
+      environmentModel.value=modelId;
+      const family=discoveredModels.get(modelId);
+      environmentModelFamily.value=family||previousFamily;
+      if(!modelId)environmentDiscoveryStatus.textContent=`已获取 ${discoveredModels.size} 个模型，请选择视觉模型。`;
+      else if(family)environmentDiscoveryStatus.textContent=`已匹配 Midscene 模型族 ${family}。`;
+      else if(discoveredModels.has(modelId))environmentDiscoveryStatus.textContent='未识别此模型的 Midscene 模型族，请手动选择。';
+      else environmentDiscoveryStatus.textContent='当前配置的模型未出现在网关列表中，也可从列表另选模型。';
+    }
+
+    /** 通过工作台后端请求模型目录，只有当前环境最后一次请求可以更新表单。 */
+    async function discoverEnvironmentModels(){
+      clearModelForChangedGateway();
+      const {id,openai_base_url,openai_api_key}=readModelCredentials();
+      if(environmentDiscoverButton.disabled)return;
+      const sequence=++modelDiscoverySequence;
+      modelDiscoveryPending=true;
+      updateEnvironmentDiscoveryControls();
+      environmentDiscoveryStatus.textContent='正在获取模型列表…';
+      try{
+        const {models,families}=await api('/api/environments/models',{id,openai_base_url,openai_api_key});
+        if(sequence!==modelDiscoverySequence)return;
+        if(!models.length){
+          resetModelDiscovery();
+          environmentDiscoveryStatus.textContent='网关未返回可配置的模型，可手动填写模型名称。';
+          return;
+        }
+        const previousModel=environmentModel.value.trim();
+        const previousFamily=environmentModelFamily.value;
+        discoveredModels=new Map(models.map(model=>[model.id,model.family]));
+        environmentModels.replaceChildren(new Option('选择视觉模型',''));
+        for(const model of models)environmentModels.add(new Option(model.id,model.id));
+        // 同一网关的自定义部署可能不公开在目录中，刷新列表时仍保留已填写的模型。
+        if(previousModel&&!discoveredModels.has(previousModel)){
+          environmentModels.add(new Option(`${previousModel}（当前配置）`,previousModel));
+        }
+        const modelId=previousModel||(models.length===1?models[0].id:'');
+        environmentModels.value=modelId;
+        environmentModel.hidden=true;
+        environmentModels.hidden=false;
+        document.querySelector('#environmentModelLabel').htmlFor=environmentModels.id;
+        renderModelFamilies(families,modelId===previousModel?previousFamily:'');
+        selectEnvironmentModel(modelId,modelId===previousModel?previousFamily:'');
+      }catch(error){
+        if(sequence!==modelDiscoverySequence)return;
+        resetModelDiscovery();
+        environmentDiscoveryStatus.textContent=error.message;
+      }finally{
+        if(sequence===modelDiscoverySequence){
+          modelDiscoveryPending=false;
+          updateEnvironmentDiscoveryControls();
+        }
+      }
+    }
+
+    /** 只收集当前编辑值，空密钥交给服务端按网关地址决定是否保留。 */
+    function readEnvironmentForm(){
+      clearModelForChangedGateway();
+      const workers=document.querySelector('#environmentWorkers').value.trim();
+      const {id,openai_base_url,openai_api_key}=readModelCredentials();
+      return {
+        id,
+        name:document.querySelector('#environmentName').value.trim(),
+        base_url:document.querySelector('#environmentBaseUrl').value.trim(),
+        allowed_hosts:document.querySelector('#environmentHosts').value.split(',').map(host=>host.trim().toLowerCase()).filter(Boolean),
+        workers:workers?Number(workers):null,
+        openai_base_url,
+        openai_api_key,
+        midscene_model_name:environmentModel.value.trim(),
+        midscene_model_family:environmentModelFamily.value,
+        is_default:document.querySelector('#environmentDefault').checked,
+      };
+    }
+
     /** 运行工作流时显式传递当前环境，避免前端选择器与实际执行目标脱节。 */
     const workflowConsole={
       status:document.querySelector('#workflowRunStatus'),output:document.querySelector('#workflowOutput'),
@@ -391,7 +564,7 @@
     }
 
     /** 重新加载目录及运行环境，并同步环境与用例筛选。 */
-    async function refresh(){const bootstrap=await api('/api/bootstrap');environments=bootstrap.environments||[];renderEnvironments();cases=(await api('/api/cases')).cases;workflows=(await api('/api/workflows')).workflows;list.replaceChildren();cases.forEach(renderCase);document.querySelector('#totalCases').firstChild.textContent=`${cases.length} `;document.querySelector('#libraryCount').textContent=`${cases.length} 个用例`;document.querySelector('#navCaseCount').textContent=cases.length;document.querySelector('#storageCount').textContent=`${cases.length}`;for(const id of selectedWorkflowCases)if(!cases.some(item=>item.id===id))selectedWorkflowCases.delete(id);renderWorkflowCases();renderWorkflowList();renderStorage();if(!cases.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='用例列表为空，点击“新建用例”开始。';list.append(empty)}renderHistoryFilters();loadRunStats();if(readRoute().startsWith('/cases/edit/'))showRoute(readRoute(),{push:false})}
+    async function refresh(){const bootstrap=await api('/api/bootstrap');environments=bootstrap.environments||[];supportedModelFamilies=bootstrap.model_families||[];renderEnvironments();cases=(await api('/api/cases')).cases;workflows=(await api('/api/workflows')).workflows;list.replaceChildren();cases.forEach(renderCase);document.querySelector('#totalCases').firstChild.textContent=`${cases.length} `;document.querySelector('#libraryCount').textContent=`${cases.length} 个用例`;document.querySelector('#navCaseCount').textContent=cases.length;document.querySelector('#storageCount').textContent=`${cases.length}`;for(const id of selectedWorkflowCases)if(!cases.some(item=>item.id===id))selectedWorkflowCases.delete(id);renderWorkflowCases();renderWorkflowList();renderStorage();if(!cases.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='用例列表为空，点击“新建用例”开始。';list.append(empty)}renderHistoryFilters();loadRunStats();if(readRoute().startsWith('/cases/edit/'))showRoute(readRoute(),{push:false})}
     // 搜索只过滤目录行，不改动存储数据；编辑页与存储页因此保持独立职责。
     document.querySelector('#caseSearch').addEventListener('input',event=>{const keyword=event.target.value.trim().toLowerCase();[...list.querySelectorAll('.catalog-row')].forEach(item=>item.hidden=!item.textContent.toLowerCase().includes(keyword))});
     // 侧边主导航和用例子标签都写入 URL，深链与浏览器历史共享同一渲染入口。
@@ -424,15 +597,33 @@
       setEnvironmentDialogMode(true);
       document.querySelector('#environmentName').focus();
     });
+    // 完成凭据字段的编辑后自动读取列表；输入过程只作废旧响应。
+    environmentGateway.addEventListener('input',resetModelDiscovery);
+    environmentKey.addEventListener('input',()=>{
+      environmentKeyGateway=modelGatewayIdentity(environmentGateway.value);
+      resetModelDiscovery();
+    });
+    for(const field of [environmentGateway,environmentKey])field.addEventListener('change',discoverEnvironmentModels);
+    // 手改模型名称时重新选择家族，避免继续使用旧模型对应的解析规则。
+    environmentModel.addEventListener('change',()=>{environmentModelFamily.value=''});
+    environmentModels.addEventListener('change',()=>selectEnvironmentModel(environmentModels.value));
+    environmentDiscoverButton.addEventListener('click',discoverEnvironmentModels);
+    environmentDialog.addEventListener('close',()=>{
+      if(environmentDialog.open)return;
+      environmentKey.value='';
+      environmentKeyGateway='';
+      resetModelDiscovery();
+    });
     // 保存期间阻止重复提交和意外关闭；服务端拒绝时保留草稿和错误提示。
     environmentDialog.addEventListener('cancel',event=>{
-      if(saveEnvironmentButton.disabled)event.preventDefault();
+      if(environmentFields.disabled)event.preventDefault();
     });
     environmentForm.addEventListener('submit',async event=>{
       event.preventDefault();
       if(saveEnvironmentButton.disabled||saveEnvironmentButton.hidden)return;
       const draft=readEnvironmentForm();
       let restoreFocus=false;
+      let savedEnvironmentId=draft.id;
       environmentFields.disabled=true;
       saveEnvironmentButton.disabled=true;
       newEnvironmentButton.disabled=true;
@@ -445,6 +636,8 @@
         // 用户新设默认环境时立即将其用于执行；普通保存保留当前执行目标。
         if(draft.is_default&&!environments.some(environment=>environment.id===draft.id&&environment.is_default))currentEnvironmentId=null;
         environments=saved.environments||[];
+        supportedModelFamilies=saved.model_families||supportedModelFamilies;
+        savedEnvironmentId=saved.environmentId||draft.id;
         renderEnvironments();
         renderHistoryFilters();
         environmentListStatus.textContent='环境配置已保存';
@@ -453,12 +646,12 @@
         feedback.textContent=error.message;
       }finally{
         environmentFields.disabled=false;
-        saveEnvironmentButton.disabled=false;
+        updateEnvironmentDiscoveryControls();
         newEnvironmentButton.disabled=false;
         for(const button of [...closeEnvironmentButtons,...document.querySelectorAll('#environmentList button')])button.disabled=false;
       }
       if(restoreFocus){
-        const updatedButton=[...document.querySelectorAll('#environmentList button')].find(button=>button.dataset.environmentId===draft.id);
+        const updatedButton=[...document.querySelectorAll('#environmentList button')].find(button=>button.dataset.environmentId===savedEnvironmentId);
         (updatedButton||newEnvironmentButton).focus();
       }else if(environmentDialog.open){
         saveEnvironmentButton.focus();

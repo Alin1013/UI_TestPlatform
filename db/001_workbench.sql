@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS environments (
   allowed_hosts TEXT[] NOT NULL DEFAULT '{}',
   workers INTEGER,
   openai_base_url TEXT,
+  -- 网关凭据仅存储服务端加密后的密文；运行历史不复制该字段。
+  openai_api_key_encrypted TEXT,
   midscene_model_name TEXT,
   -- 模型名称与模型族分开保存，避免 Midscene 无法根据自定义网关名称推断视觉定位协议。
   midscene_model_family TEXT,
@@ -43,6 +45,7 @@ CREATE TABLE IF NOT EXISTS test_cases (
 ALTER TABLE test_cases ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'manual';
 ALTER TABLE test_cases ADD COLUMN IF NOT EXISTS prompt TEXT NOT NULL DEFAULT '';
 ALTER TABLE environments ADD COLUMN IF NOT EXISTS midscene_model_family TEXT;
+ALTER TABLE environments ADD COLUMN IF NOT EXISTS openai_api_key_encrypted TEXT;
 
 CREATE TABLE IF NOT EXISTS test_case_steps (
   id BIGSERIAL PRIMARY KEY,

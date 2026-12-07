@@ -2,6 +2,9 @@
 .env
 .env.*
 !.env.example
+# 本地工作台用此文件保存数据库模型密钥的加密主密钥。
+.workbench-model-key
+.workbench-model-key-*/
 node_modules/
 playwright-report/
 midscene_report/
