@@ -61,6 +61,16 @@
     /* 网关可能返回较长的模型标识，选择框宽度受表单列约束。 */
     .environment-field{min-width:0}
     .environment-field select{width:100%;min-width:0;height:36px;padding:0 9px;border:1px solid var(--line);border-radius:7px;color:var(--ink);background:#fff;font-size:12px}
+    /* 模型目录较长时只滚动选项列表，小屏幕进一步限制高度，并沿用原生键盘操作。 */
+    @supports (appearance:base-select) and selector(::picker(select)){
+      .environment-field select,.environment-field select::picker(select){appearance:base-select}
+      .environment-field select::picker(select){
+        box-sizing:border-box;inline-size:anchor-size(width);min-inline-size:0;
+        max-block-size:min(12rem,40dvh);overflow-y:auto;overscroll-behavior:contain;
+        border:1px solid var(--line);border-radius:7px;box-shadow:var(--shadow);
+      }
+      .environment-field select option{overflow-wrap:anywhere}
+    }
     .environment-field input:focus-visible,.environment-field select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
     .environment-discovery{display:flex;align-items:center;flex-wrap:wrap;gap:8px;grid-column:1/-1}
     .environment-discovery[hidden]{display:none}
