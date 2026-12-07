@@ -1,0 +1,102 @@
+// PostgreSQL 运行台账：保存执行时快照并为报告页提供与密钥无关的结果视图。
+import { getPool } from './workbench-db.mjs';
+
+const runFields = `r.id, r.name, r.environment_id, r.environment_name, r.status,
+  r.failure_reason, r.has_report, r.retry_of, r.created_at, r.started_at, r.finished_at,
+  (EXTRACT(EPOCH FROM (r.finished_at - r.started_at)) * 1000)::int AS duration_ms`;
+
+/** 原子创建运行和所有待执行用例，保证历史里不会出现半套工作流。 */
+export async function createRun(ownerId, name, environment, cases, retryOf = null) {
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [run] } = await client.query(
+      `INSERT INTO workbench_runs (owner_id, name, environment_id, environment_name, environment_snapshot, status, retry_of)
+       VALUES ($1, $2, $3, $4, $5, 'queued', $6) RETURNING id`,
+      [ownerId, name, environment.id, environment.name, environment, retryOf],
+    );
+    await client.query(
+      `INSERT INTO workbench_run_cases (run_id, position, case_id, name, case_snapshot)
+       SELECT $1, ordinality - 1, item->>'id', item->>'name', item
+       FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS items(item, ordinality)`,
+      [run.id, JSON.stringify(cases)],
+    );
+    await client.query('COMMIT');
+    return run.id;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** 按运行时环境与用例标识筛选，匹配用例后仍展示整次运行。 */
+export async function listRuns(ownerId, { environmentId, caseId, page }) {
+  const where = `WHERE r.owner_id = $1 AND ($2::uuid IS NULL OR r.environment_id = $2)
+    AND ($3::text IS NULL OR EXISTS (
+      SELECT 1 FROM workbench_run_cases c WHERE c.run_id = r.id AND c.case_id = $3
+    ))`;
+  const { rows } = await getPool().query(
+    `SELECT ${runFields} FROM workbench_runs r ${where}
+     ORDER BY r.created_at DESC, r.id DESC LIMIT 21 OFFSET $4`,
+    [ownerId, environmentId, caseId, (page - 1) * 20],
+  );
+  return { runs: rows.slice(0, 20), hasMore: rows.length > 20 };
+}
+
+/** 运行详情包含逐用例结果，并且只返回快照中用于展示的字段。 */
+export async function getRun(ownerId, runId) {
+  const { rows: [run] } = await getPool().query(
+    `SELECT ${runFields}, COALESCE((
+       SELECT jsonb_agg(jsonb_build_object('id', c.case_id, 'name', c.name, 'status', c.status,
+         'duration_ms', c.duration_ms, 'error', c.error) ORDER BY c.position)
+       FROM workbench_run_cases c WHERE c.run_id = r.id
+     ), '[]') AS cases FROM workbench_runs r WHERE r.owner_id = $1 AND r.id = $2`, [ownerId, runId],
+  );
+  return run;
+}
+
+/** 通过率和耗时只统计最近 30 天有明确结论的运行；取消和排队不参与分母。 */
+export async function getRunStats(ownerId) {
+  const { rows: [stats] } = await getPool().query(
+    `SELECT count(*)::int AS completed,
+       count(*) FILTER (WHERE status = 'passed')::int AS passed,
+       round(avg(EXTRACT(EPOCH FROM (finished_at - started_at)) * 1000))::int AS average_ms
+     FROM workbench_runs
+     WHERE owner_id = $1 AND status IN ('passed', 'failed') AND finished_at >= now() - interval '30 days'`, [ownerId],
+  );
+  return stats;
+}
+
+/** 只允许一次领取同一个排队运行，避免重复回放。 */
+export async function startRun(runId) {
+  const result = await getPool().query(
+    `UPDATE workbench_runs SET status = 'running', started_at = now() WHERE id = $1 AND status = 'queued'`, [runId],
+  );
+  return result.rowCount === 1;
+}
+
+/** 从 Playwright 步骤事件更新对应位置，用例名称相同也不会合并结果。 */
+export async function recordRunCase(runId, { position, status, duration, error }) {
+  await getPool().query(
+    `UPDATE workbench_run_cases SET status = $3, duration_ms = $4, error = $5
+      WHERE run_id = $1 AND position = $2`,
+    [runId, position, status, duration ?? null, error?.slice(0, 8000) ?? null],
+  );
+}
+
+/** 完成运行时一并结算未收到结束事件的用例，报告不会停留在执行中。 */
+export async function finishRun(runId, status, reason = null, hasReport = false) {
+  await getPool().query(
+    `WITH finished AS (
+       UPDATE workbench_runs SET status = $2, failure_reason = $3, has_report = $4, finished_at = now()
+       WHERE id = $1 AND status IN ('queued', 'running') RETURNING id
+     )
+     UPDATE workbench_run_cases c SET status = CASE
+       WHEN $2 = 'cancelled' THEN 'cancelled' WHEN c.status = 'running' THEN 'failed' ELSE 'skipped' END,
+       error = CASE WHEN c.status = 'running' THEN $3 ELSE NULL END
+     FROM finished r WHERE c.run_id = r.id AND c.status IN ('pending', 'running')`,
+    [runId, status, reason, hasReport],
+  );
+}

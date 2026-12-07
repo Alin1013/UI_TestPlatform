@@ -74,3 +74,38 @@ CREATE TABLE IF NOT EXISTS workflow_cases (
 
 CREATE INDEX IF NOT EXISTS test_cases_owner_idx ON test_cases (owner_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS workflows_owner_idx ON workflows (owner_id, updated_at DESC);
+
+-- 运行冻结所选环境与用例版本；历史记录不随之后的编辑或重跑而改变。
+CREATE TABLE IF NOT EXISTS workbench_runs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  name TEXT NOT NULL,
+  environment_id UUID NOT NULL,
+  environment_name TEXT NOT NULL,
+  environment_snapshot JSONB NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'passed', 'failed', 'cancelled')),
+  failure_reason TEXT,
+  has_report BOOLEAN NOT NULL DEFAULT false,
+  retry_of UUID REFERENCES workbench_runs(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  started_at TIMESTAMPTZ,
+  finished_at TIMESTAMPTZ
+);
+
+-- 用例顺序和标题从执行快照读取，报告可辨识未执行与实际失败的用例。
+CREATE TABLE IF NOT EXISTS workbench_run_cases (
+  run_id UUID NOT NULL REFERENCES workbench_runs(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  case_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  case_snapshot JSONB NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'running', 'passed', 'failed', 'skipped', 'cancelled')),
+  duration_ms INTEGER,
+  error TEXT,
+  PRIMARY KEY (run_id, position)
+);
+
+CREATE INDEX IF NOT EXISTS workbench_runs_owner_created_idx
+  ON workbench_runs (owner_id, created_at DESC, id);
+CREATE INDEX IF NOT EXISTS workbench_run_cases_case_idx
+  ON workbench_run_cases (case_id, run_id);

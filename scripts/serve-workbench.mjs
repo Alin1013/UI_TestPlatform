@@ -1,11 +1,11 @@
 // 本地用例工作台服务：通过 PostgreSQL 持久化业务数据，并提供固定的 Playwright 执行入口。
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
-import { MODEL_FAMILY_VALUES } from '@midscene/shared/env';
 import {
   findCases,
   getBootstrap,
@@ -17,13 +17,15 @@ import {
   saveWorkflow,
 } from './workbench-db.mjs';
 
+import { createRun, getRun, getRunStats, listRuns } from './workbench-runs-db.mjs';
+import { executeRun, runDirectory, SUPPORTED_MODEL_FAMILIES } from './workbench-runner.mjs';
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.WORKBENCH_PORT || 4174);
 let activeRun = null;
 let currentUser;
 
-// Midscene 使用模型族决定视觉定位协议；直接复用依赖导出的枚举，避免版本升级后预检规则过期。
-const SUPPORTED_MODEL_FAMILIES = new Set(MODEL_FAMILY_VALUES);
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 // 工作台服务启动时统一读取本地数据库和运行环境配置，避免只在 Playwright 进程中加载 .env。
 dotenv.config({ path: path.join(root, '.env') });
@@ -51,25 +53,6 @@ function validateCase(testCase) {
       && typeof step.value === 'string' && step.value.length <= 2000
       && (step.action !== 'goto' || /^\/(?!\/)/.test(step.value))
       && (step.action === 'goto' || (typeof step.selector === 'string' && step.selector.length <= 500)));
-}
-
-/** 在启动 Playwright 前检查外部目标白名单，避免用户只看到框架堆栈而不知道如何修复环境配置。 */
-function getEnvironmentRunError(environment) {
-  let target;
-  try {
-    target = new URL(environment.base_url);
-  } catch {
-    return '运行环境地址无效，请在运行设置中检查目标应用地址。';
-  }
-  const allowedHosts = (environment.allowed_hosts || []).map((host) => host.trim().toLowerCase());
-  // 外部环境必须由使用者明确授权目标主机；绝不因 base_url 已填写就自动扩大白名单。
-  if (target.protocol !== 'http:' && target.protocol !== 'https:') {
-    return '运行环境地址必须使用 HTTP 或 HTTPS，请在运行设置中检查目标应用地址。';
-  }
-  if (target.origin !== 'http://127.0.0.1:4173' && !allowedHosts.includes(target.hostname.toLowerCase())) {
-    return `目标主机 ${target.hostname} 未加入允许主机，请在“运行设置”中将该主机加入允许列表后重试。`;
-  }
-  return null;
 }
 
 /** 校验前端可编辑的环境配置；API key 仍只保留在服务端进程环境。 */
@@ -102,59 +85,26 @@ async function requestJson(request) {
   return JSON.parse(body || '{}');
 }
 
-/** 使用所选环境执行一批数据库快照用例，并串行锁住工作台执行资源。 */
-function runCases(testCases, environment) {
-  if (activeRun) return Promise.resolve({ busy: true, output: '已有用例正在执行，请稍后重试。' });
-  const environmentError = getEnvironmentRunError(environment);
-  if (environmentError) return Promise.resolve({ passed: false, output: environmentError });
-  if (testCases.some((testCase) => testCase.mode === 'semantic')) {
-    // API key 只能从服务端继承；模型名可按当前环境覆盖全局默认值，避免环境设置被错误判为空。
-    const missing = [];
-    if (!process.env.OPENAI_API_KEY?.trim()) missing.push('OPENAI_API_KEY');
-    if (!(environment.midscene_model_name?.trim() || process.env.MIDSCENE_MODEL_NAME?.trim())) missing.push('MIDSCENE_MODEL_NAME');
-    const modelFamily = environment.midscene_model_family?.trim() || process.env.MIDSCENE_MODEL_FAMILY?.trim();
-    if (!modelFamily) {
-      return Promise.resolve({ passed: false, output: '语义用例缺少模型族配置：请在“运行设置”填写模型族（例如 gpt-5.6-sol 对应 gpt-5），或在 .env 设置 MIDSCENE_MODEL_FAMILY 后重启工作台。' });
-    }
-    if (!SUPPORTED_MODEL_FAMILIES.has(modelFamily)) {
-      return Promise.resolve({ passed: false, output: `模型族 ${modelFamily} 不受当前 Midscene 版本支持，请在“运行设置”检查模型族。` });
-    }
-    if (missing.length) return Promise.resolve({ passed: false, output: `语义用例缺少模型配置：${missing.join(', ')}。请在 .env 中设置后重启工作台。` });
-  }
-  const cli = path.join(root, 'node_modules', '@playwright', 'test', 'cli.js');
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, [cli, 'test', 'tests/workbench-case.spec.ts', '--project=workbench'], {
-      cwd: root,
-      // 环境配置来自数据库；密钥只从服务端进程继承，绝不经浏览器提交。
-      env: {
-        ...process.env,
-        APP_BASE_URL: environment.base_url,
-        APP_ALLOWED_HOSTS: (environment.allowed_hosts || []).join(','),
-        PLAYWRIGHT_WORKERS: environment.workers ? String(environment.workers) : '',
-        OPENAI_BASE_URL: environment.openai_base_url || process.env.OPENAI_BASE_URL || '',
-        MIDSCENE_MODEL_NAME: environment.midscene_model_name || process.env.MIDSCENE_MODEL_NAME || '',
-        MIDSCENE_MODEL_FAMILY: environment.midscene_model_family || process.env.MIDSCENE_MODEL_FAMILY || '',
-        PLAYWRIGHT_CASE_IDS: JSON.stringify(testCases.map((testCase) => testCase.id)),
-        // 将已从 PostgreSQL 读取的不可变快照传给 Playwright 子进程，避免测试进程绕过当前用户边界再次查询。
-        PLAYWRIGHT_CASES_JSON: JSON.stringify(testCases),
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    activeRun = child;
-    let output = '';
-    child.stdout.on('data', (chunk) => { output += chunk.toString(); });
-    child.stderr.on('data', (chunk) => { output += chunk.toString(); });
-    child.on('error', (error) => { activeRun = null; resolve({ passed: false, output: `无法启动测试：${error.message}` }); });
-    child.on('close', (code) => {
-      activeRun = null;
-      const runOutput = output.slice(-12_000);
-      // 502 属于模型网关上游故障；在保留原始诊断的同时先显示可执行的中文结论。
-      const summary = /status:\s*502\b|502 服务暂时不可用/.test(runOutput)
-        ? 'Midscene 模型族配置已通过检查，但模型网关返回 HTTP 502（服务暂时不可用）。请检查网关上游状态后重试。\n\n'
-        : '';
-      resolve({ passed: code === 0, output: `${summary}${runOutput}` });
-    });
+const artifactTypes = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript',
+  '.css': 'text/css', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8',
+  '.zip': 'application/zip', '.png': 'image/png', '.jpeg': 'image/jpeg', '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml', '.webm': 'video/webm', '.woff2': 'font/woff2',
+};
+
+/** 只读取目标报告目录中的普通文件，并为首次无报告和缺失产物返回 404。 */
+async function serveReport(response, directory, name) {
+  const file = path.resolve(directory, name);
+  const info = file.startsWith(directory + path.sep) && await stat(file).catch((error) => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    throw error;
   });
+  if (!info?.isFile()) { response.writeHead(404).end('报告文件暂不可用'); return; }
+  response.writeHead(200, {
+    'content-type': artifactTypes[path.extname(file)] || 'application/octet-stream',
+    'content-length': info.size,
+  });
+  await pipeline(createReadStream(file), response);
 }
 
 /** 读取页面、报告或 API；所有业务数据接口都走 PostgreSQL 数据访问层。 */
@@ -162,6 +112,23 @@ async function handleRequest(request, response) {
   const url = new URL(request.url || '/', `http://127.0.0.1:${port}`);
   if (request.method === 'GET' && url.pathname === '/api/bootstrap') {
     sendJson(response, 200, await getBootstrap(currentUser.id)); return;
+  }
+  if (request.method === 'GET' && url.pathname === '/api/run-stats') {
+    sendJson(response, 200, await getRunStats(currentUser.id)); return;
+  }
+  if (request.method === 'GET' && url.pathname === '/api/runs') {
+    const environmentId = url.searchParams.get('environmentId');
+    const caseId = url.searchParams.get('caseId');
+    const page = Number(url.searchParams.get('page') ?? 1);
+    if ((environmentId && !uuid.test(environmentId)) || !Number.isSafeInteger(page) || page < 1 || page > 100000) {
+      sendJson(response, 400, { error: '运行筛选参数不正确。' }); return;
+    }
+    sendJson(response, 200, await listRuns(currentUser.id, { environmentId, caseId, page })); return;
+  }
+  const runResource = url.pathname.match(/^\/api\/runs\/([^/]+)$/);
+  if (request.method === 'GET' && runResource && uuid.test(runResource[1])) {
+    const run = await getRun(currentUser.id, runResource[1]);
+    sendJson(response, run ? 200 : 404, run || { error: '找不到该次运行。' }); return;
   }
   if (request.method === 'GET' && url.pathname === '/api/cases') {
     sendJson(response, 200, { cases: await listCases(currentUser.id) }); return;
@@ -195,17 +162,30 @@ async function handleRequest(request, response) {
     const environments = (await getBootstrap(currentUser.id)).environments;
     const environment = environments.find((item) => item.id === payload.environmentId) || environments.find((item) => item.is_default);
     if (!environment) { sendJson(response, 400, { error: '没有可用的运行环境，请先在运行设置中保存。' }); return; }
-    const result = await runCases(testCases, environment); sendJson(response, result.busy ? 409 : 200, result); return;
+    if (activeRun) { sendJson(response, 409, { busy: true, output: '已有用例正在执行，请稍后重试。' }); return; }
+    activeRun = true;
+    try {
+      const workflow = (await listWorkflows(currentUser.id)).find((item) => item.id === payload.workflowId);
+      const name = workflow?.name || (testCases.length === 1 ? testCases[0].name : '组合运行');
+      const runId = await createRun(currentUser.id, name, environment, testCases);
+      sendJson(response, 200, await executeRun(runId, testCases, environment)); return;
+    } finally {
+      activeRun = null;
+    }
   }
   if (request.method === 'GET' && (['/', '/index.html', '/cases', '/workflows', '/storage', '/reports', '/settings'].includes(url.pathname)
     || /^\/cases\/edit\/(?:new|[a-z0-9-]+)$/.test(url.pathname))) {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); response.end(await readFile(path.join(root, 'public', 'workbench.html'))); return;
   }
   if (request.method === 'GET' && url.pathname.startsWith('/report/')) {
-    const relative = path.normalize(url.pathname.slice('/report/'.length)); const reportFile = path.resolve(root, 'playwright-report', relative);
-    if (!reportFile.startsWith(`${path.resolve(root, 'playwright-report')}${path.sep}`)) { response.writeHead(403).end('Forbidden'); return; }
-    const content = await readFile(reportFile); const type = reportFile.endsWith('.js') ? 'text/javascript' : reportFile.endsWith('.css') ? 'text/css' : 'text/html';
-    response.writeHead(200, { 'content-type': `${type}; charset=utf-8` }); response.end(content); return;
+    const [, , candidateId, ...segments] = url.pathname.split('/');
+    if (uuid.test(candidateId)) {
+      const run = await getRun(currentUser.id, candidateId);
+      if (!run?.has_report) { response.writeHead(404).end('报告暂不可用'); return; }
+      await serveReport(response, path.join(runDirectory(run.id), 'html'), segments.join('/')); return;
+    }
+    // 保留已有 smoke 报告地址，新的工作台运行通过编号打开。
+    await serveReport(response, path.join(root, 'playwright-report'), url.pathname.slice('/report/'.length)); return;
   }
   response.writeHead(404).end('Not found');
 }
@@ -214,7 +194,7 @@ async function start() {
   currentUser = await initializeDatabase();
   createServer(async (request, response) => {
     try { await handleRequest(request, response); }
-    catch (error) { sendJson(response, 500, { error: error.message || '工作台请求失败' }); }
+    catch (error) { if (!response.headersSent && !response.destroyed) sendJson(response, 500, { error: error.message || '工作台请求失败' }); }
   }).listen(port, '127.0.0.1', () => process.stdout.write(`用例工作台已启动：http://127.0.0.1:${port}\n`));
 }
 

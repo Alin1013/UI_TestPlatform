@@ -11,6 +11,8 @@ dotenv.config({ path: path.resolve(__dirname, '.env') });
 const runtimeConfig = loadRuntimeConfig(process.env);
 const isCI = runtimeConfig.isCI;
 const usesBundledDemo = runtimeConfig.appBaseUrl === 'http://127.0.0.1:4173';
+// 工作台按执行编号归档，常规 smoke 与 CI 仍使用原有报告位置。
+const workbenchRunDir = process.env.WORKBENCH_RUN_DIR;
 
 export default defineConfig({
   testDir: './tests',
@@ -28,10 +30,12 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   workers: runtimeConfig.workers ?? (isCI ? 2 : undefined),
   timeout: 60_000,
+  ...(workbenchRunDir && { outputDir: path.join(workbenchRunDir, 'artifacts') }),
   reporter: [
-    ['html', { outputFolder: 'playwright-report', open: 'never' }],
-    ['junit', { outputFile: 'test-results/results.xml' }],
+    ['html', { outputFolder: workbenchRunDir ? path.join(workbenchRunDir, 'html') : 'playwright-report', open: 'never' }],
+    ['junit', { outputFile: workbenchRunDir ? path.join(workbenchRunDir, 'results.xml') : 'test-results/results.xml' }],
     ['list'],
+    ...(workbenchRunDir ? [['./scripts/workbench-reporter.ts'] as [string]] : []),
   ],
   use: {
     // 默认地址指向随仓库提供的演示站点，显式配置时才访问用户指定的测试环境。
@@ -50,6 +54,8 @@ export default defineConfig({
     {
       // 工作台动态用例单独运行，避免默认 smoke 命令因缺少本地用例而失败。
       name: 'workbench',
+      // 工作台的重跑由用户发起，避免 Playwright 自动重放已执行的工作流步骤。
+      retries: 0,
       testMatch: /workbench-case\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },

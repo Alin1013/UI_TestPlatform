@@ -11,3 +11,6 @@ test-results/
 .local-test-workflows.json
 playwright/.cache/
 *.log
+
+# 工作台按执行编号保留日志、HTML 和诊断文件，独立于临时 Playwright 输出。
+workbench-runs/
