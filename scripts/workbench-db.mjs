@@ -137,9 +137,9 @@ export async function saveEnvironment(userId, environment) {
   }
 }
 
-/** 读取用户的规范化用例，并按步骤顺序还原为前端原有结构。 */
-export async function listCases(userId) {
-  const result = await getPool().query(
+/** 读取用户的用例和有序步骤，可复用调用方的连接返回事务内的结果。 */
+export async function listCases(userId, database = getPool()) {
+  const result = await database.query(
     `SELECT c.id, c.name, c.mode, c.prompt, c.updated_at, c.updated_at::text AS case_version,
             COALESCE(json_agg(json_build_object('action', s.action, 'selector', s.selector, 'value', s.value) ORDER BY s.step_order)
               FILTER (WHERE s.id IS NOT NULL), '[]') AS steps
@@ -201,6 +201,40 @@ export async function writeCase(client, userId, testCase, caseVersion) {
 /** 单独保存时也复用原子写入，并返回本次保存对应的版本。 */
 export async function saveCase(userId, testCase, caseVersion) {
   return withWorkbenchTransaction((client) => writeCase(client, userId, testCase, caseVersion));
+}
+
+/** 用例仍是工作流的一部分时，提示用户先调整该工作流。 */
+export class CaseInUseConflict extends Error {
+  constructor(workflowName) {
+    const workflow = workflowName ? `工作流「${workflowName}」` : '已保存的工作流';
+    super(`用例仍被${workflow}引用，请先移除引用再删除。`);
+  }
+}
+
+/** 删除当前用户未被引用的用例及步骤，返回剩余用例。缺少目标时返回 null。 */
+export async function deleteCase(userId, caseId, caseVersion) {
+  return withWorkbenchTransaction(async (client) => {
+    // 先锁定用例行，再检查版本和引用。工作流新增引用的外键检查需要取得同一行的锁。
+    const { rows: [current] } = await client.query(
+      'SELECT updated_at::text AS case_version FROM test_cases WHERE id = $1 AND owner_id = $2 FOR UPDATE',
+      [caseId, userId],
+    );
+    if (!current) return null;
+    if (caseVersion && current.case_version !== caseVersion) throw new CaseVersionConflict();
+
+    // 即使历史数据存在跨用户引用，也要保护关联，同时避免在提示中泄露其他用户的工作流名称。
+    const { rows: [workflow] } = await client.query(
+      `SELECT CASE WHEN w.owner_id = $2 THEN w.name END AS name
+       FROM workflow_cases wc JOIN workflows w ON w.id = wc.workflow_id
+       WHERE wc.case_id = $1 ORDER BY (w.owner_id = $2) DESC, w.id LIMIT 1`,
+      [caseId, userId],
+    );
+    if (workflow) throw new CaseInUseConflict(workflow.name);
+
+    // 步骤随用例级联清理，运行记录通过独立快照继续保留。
+    await client.query('DELETE FROM test_cases WHERE id = $1 AND owner_id = $2', [caseId, userId]);
+    return listCases(userId, client);
+  });
 }
 
 /** 读取工作流及其有序用例引用。 */

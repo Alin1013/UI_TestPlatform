@@ -7,7 +7,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import {
+  CaseInUseConflict,
   CaseVersionConflict,
+  deleteCase,
   findCases,
   getBootstrap,
   getEnvironmentApiKey,
@@ -91,11 +93,16 @@ function validateEnvironment(environment) {
       && (!environment.midscene_model_family.trim() || SUPPORTED_MODEL_FAMILIES.has(environment.midscene_model_family.trim())))));
 }
 
-/** 凭据接口仅接受本机工作台发出的 JSON 请求，避免外部页面触发跨站请求。 */
-function acceptsEnvironmentRequest(request) {
+/** 限制敏感操作的来源；本机命令行请求可省略 Origin。 */
+function isLocalWorkbenchRequest(request) {
   const { host, origin } = request.headers;
   const originMatches = !origin || origin === `http://${host}`;
-  return originMatches && (host === `127.0.0.1:${port}` || host === `localhost:${port}`)
+  return originMatches && (host === `127.0.0.1:${port}` || host === `localhost:${port}`);
+}
+
+/** 凭据接口要求本机工作台发出的 JSON 请求。 */
+function acceptsEnvironmentRequest(request) {
+  return isLocalWorkbenchRequest(request)
     && request.headers['content-type']?.split(';')[0].trim().toLowerCase() === 'application/json';
 }
 
@@ -279,6 +286,20 @@ async function handleRequest(request, response) {
     const savedCase = await saveCase(currentUser.id, normalizeCase(testCase), testCase.caseVersion);
     sendJson(response, 200, { cases: await listCases(currentUser.id), savedCase }); return;
   }
+  const caseResource = url.pathname.match(/^\/api\/cases\/([^/]+)$/);
+  if (request.method === 'DELETE' && caseResource) {
+    if (!isLocalWorkbenchRequest(request)) {
+      sendJson(response, 403, { error: '请从本机工作台删除用例。' }); return;
+    }
+    // 解码路径以兼容旧数据导入的编号，并拦截 PostgreSQL 不支持的空字节。
+    let caseId;
+    try { caseId = decodeURIComponent(caseResource[1]); }
+    catch { sendJson(response, 400, { error: '用例编号无效。' }); return; }
+    if (caseId.includes('\0')) { sendJson(response, 400, { error: '用例编号无效。' }); return; }
+    const cases = await deleteCase(currentUser.id, caseId, request.headers['x-case-version']);
+    if (!cases) { sendJson(response, 404, { error: '该用例已不存在，请刷新列表。' }); return; }
+    sendJson(response, 200, { cases }); return;
+  }
   if (request.method === 'POST' && (url.pathname === '/api/environments' || url.pathname === '/api/environments/models')) {
     response.setHeader('cache-control', 'no-store');
     if (!acceptsEnvironmentRequest(request)) { sendJson(response, 400, { error: '请从本机工作台提交 JSON 配置。' }); return; }
@@ -330,7 +351,9 @@ async function start() {
     try { await handleRequest(request, response); }
     catch (error) {
       if (!response.headersSent && !response.destroyed) {
-        sendJson(response, error instanceof CaseVersionConflict ? 409 : 500, { error: error.message || '工作台请求失败' });
+        // 用例版本或工作流引用冲突由界面直接提示，用户可刷新或调整引用后再操作。
+        const conflict = error instanceof CaseVersionConflict || error instanceof CaseInUseConflict;
+        sendJson(response, conflict ? 409 : 500, { error: error.message || '工作台请求失败' });
       }
     }
   });
