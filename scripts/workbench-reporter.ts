@@ -17,7 +17,8 @@ function sendCaseProgress(step: TestStep, finished: boolean) {
 export default class WorkbenchReporter implements Reporter {
   constructor() {
     // 服务异常退出后，独立进程组内的浏览器不能继续工作或重放业务步骤。
-    if (!process.channel) return;
+    // IPC 已断开时可能正在接管旧运行；在开启任何浏览器 worker 前退出。
+    if (!process.connected || !process.channel) process.exit(1);
     process.once('disconnect', () => {
       if (process.platform !== 'win32') process.kill(-process.pid, 'SIGKILL');
       else process.exit(1);

@@ -24,6 +24,9 @@ test('runs saved workbench cases in the requested composition order', async ({ p
   for (const [position, testCase] of testCases.entries()) {
     await test.step(`用例 ${position + 1} · ${testCase.name}`, async () => {
       if (testCase.mode === 'semantic') {
+        // 语义配置错误计入本条失败，后续手工步骤仍会在同一页面执行。
+        const configurationError = process.env.WORKBENCH_SEMANTIC_ERROR;
+        if (configurationError) throw new Error(configurationError);
         // 语义用例只保存用户意图；每次重放都由 Midscene 基于当前页面规划动作。
         // Web 1.16 的 PlaywrightAgent 类型声明未完整继承核心 Agent 方法，运行时对象仍实现这些 API。
         const agent = new PlaywrightAgent(page) as unknown as Pick<PageAgent, 'aiAct' | 'aiAssert' | 'destroy'>;

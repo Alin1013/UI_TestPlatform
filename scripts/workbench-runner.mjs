@@ -34,29 +34,25 @@ function getEnvironmentRunError(environment) {
   return null;
 }
 
-/** 在执行前给出清晰的配置错误，配置错误也会记录到当前运行。 */
-function getRunError(testCases, environment) {
-  const environmentError = getEnvironmentRunError(environment);
-  if (environmentError) return environmentError;
-  if (testCases.some((testCase) => testCase.mode === 'semantic')) {
-    // API key 只能从服务端继承；模型名可按当前环境覆盖全局默认值，避免环境设置被错误判为空。
-    const missing = [];
-    if (!process.env.OPENAI_API_KEY?.trim()) missing.push('OPENAI_API_KEY');
-    if (!(environment.midscene_model_name?.trim() || process.env.MIDSCENE_MODEL_NAME?.trim())) missing.push('MIDSCENE_MODEL_NAME');
-    const modelFamily = environment.midscene_model_family?.trim() || process.env.MIDSCENE_MODEL_FAMILY?.trim();
-    if (!modelFamily) {
-      return '语义用例缺少模型族配置：请在“运行设置”填写模型族（例如 gpt-5），或在 .env 设置 MIDSCENE_MODEL_FAMILY 后重启工作台。';
-    }
-    if (!SUPPORTED_MODEL_FAMILIES.has(modelFamily)) {
-      return `模型族 ${modelFamily} 不受当前 Midscene 版本支持，请在“运行设置”检查模型族。`;
-    }
-    if (missing.length) return `语义用例缺少模型配置：${missing.join(', ')}。请在 .env 中设置后重启工作台。`;
+/** 语义配置作为单用例错误处理，混合工作流仍可运行手工步骤。 */
+function getSemanticConfigurationError(environment) {
+  // API key 只能从服务端继承；模型名可按当前环境覆盖全局默认值，避免环境设置被错误判为空。
+  const missing = [];
+  if (!process.env.OPENAI_API_KEY?.trim()) missing.push('OPENAI_API_KEY');
+  if (!(environment.midscene_model_name?.trim() || process.env.MIDSCENE_MODEL_NAME?.trim())) missing.push('MIDSCENE_MODEL_NAME');
+  const modelFamily = environment.midscene_model_family?.trim() || process.env.MIDSCENE_MODEL_FAMILY?.trim();
+  if (!modelFamily) {
+    return '语义用例缺少模型族配置：请在“运行设置”填写模型族（例如 gpt-5），或在 .env 设置 MIDSCENE_MODEL_FAMILY 后重启工作台。';
   }
+  if (!SUPPORTED_MODEL_FAMILIES.has(modelFamily)) {
+    return `模型族 ${modelFamily} 不受当前 Midscene 版本支持，请在“运行设置”检查模型族。`;
+  }
+  if (missing.length) return `语义用例缺少模型配置：${missing.join(', ')}。请在 .env 中设置后重启工作台。`;
   return null;
 }
 
 /** 归档完整进程输出并通过 IPC 串行写入用例事件，确保结束状态晚于最后一个用例。 */
-function spawnPlaywright(directory, testCases, environment, runId, appendLog, signal) {
+function spawnPlaywright(directory, testCases, environment, runId, appendLog, signal, semanticError) {
   return new Promise((resolve, reject) => {
     const useProcessGroup = process.platform !== 'win32';
     const child = spawn(process.execPath, [cli, 'test', 'tests/workbench-case.spec.ts', '--project=workbench'], {
@@ -71,6 +67,9 @@ function spawnPlaywright(directory, testCases, environment, runId, appendLog, si
         MIDSCENE_MODEL_NAME: environment.midscene_model_name || process.env.MIDSCENE_MODEL_NAME || '',
         MIDSCENE_MODEL_FAMILY: environment.midscene_model_family || process.env.MIDSCENE_MODEL_FAMILY || '',
         WORKBENCH_RUN_DIR: directory,
+        // Midscene 自己生成的诊断文件也随运行编号归档。
+        MIDSCENE_RUN_DIR: path.join(directory, 'midscene'),
+        WORKBENCH_SEMANTIC_ERROR: semanticError || '',
         PLAYWRIGHT_CASE_IDS: JSON.stringify(testCases.map((testCase) => testCase.id)),
         PLAYWRIGHT_CASES_JSON: '',
         PLAYWRIGHT_CASES_FILE: path.join(directory, 'input.json'),
@@ -128,7 +127,9 @@ function spawnPlaywright(directory, testCases, environment, runId, appendLog, si
 export async function executeRun(runId, testCases, environment, signal) {
   if (!await startRun(runId)) return { passed: false, output: '运行已结束。', runId };
   const directory = runDirectory(runId);
-  let failure = getRunError(testCases, environment);
+  let failure = getEnvironmentRunError(environment);
+  const semanticError = testCases.some(({ mode }) => mode === 'semantic')
+    ? getSemanticConfigurationError(environment) : null;
   let output = '';
   let passed = false;
   let log;
@@ -143,7 +144,7 @@ export async function executeRun(runId, testCases, environment, signal) {
     if (!failure && !signal.aborted) {
       // 大型工作流的步骤快照可能超过系统对环境变量长度的限制。
       await writeFile(path.join(directory, 'input.json'), JSON.stringify(testCases), { mode: 0o600 });
-      passed = await spawnPlaywright(directory, testCases, environment, runId, appendLog, signal);
+      passed = await spawnPlaywright(directory, testCases, environment, runId, appendLog, signal, semanticError);
       if (!passed && /status:\s*502\b|502 服务暂时不可用/.test(output)) {
         failure = 'Midscene 模型网关返回 HTTP 502（服务暂时不可用）。请检查网关上游状态后重试。';
       }
