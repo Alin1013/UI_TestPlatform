@@ -98,7 +98,7 @@ export async function saveEnvironment(userId, environment) {
 /** 读取用户的规范化用例，并按步骤顺序还原为前端原有结构。 */
 export async function listCases(userId) {
   const result = await getPool().query(
-    `SELECT c.id, c.name, c.mode, c.prompt, c.updated_at,
+    `SELECT c.id, c.name, c.mode, c.prompt, c.updated_at, c.updated_at::text AS case_version,
             COALESCE(json_agg(json_build_object('action', s.action, 'selector', s.selector, 'value', s.value) ORDER BY s.step_order)
               FILTER (WHERE s.id IS NOT NULL), '[]') AS steps
      FROM test_cases c LEFT JOIN test_case_steps s ON s.case_id = c.id
@@ -107,27 +107,58 @@ export async function listCases(userId) {
   return result.rows;
 }
 
-/** 以事务保存用例和步骤，旧步骤会被级联删除后按当前编辑顺序重建。 */
-export async function saveCase(userId, testCase) {
+/** 复用同一连接提交用例和运行快照，两个写入任一失败都可以回滚。 */
+export async function withWorkbenchTransaction(operation) {
   const client = await getPool().connect();
   try {
     await client.query('BEGIN');
-    await client.query(`INSERT INTO test_cases (id, name, mode, prompt, owner_id) VALUES ($1, $2, $3, $4, $5)
-      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, mode = EXCLUDED.mode, prompt = EXCLUDED.prompt, updated_at = now()
-      WHERE test_cases.owner_id = EXCLUDED.owner_id`, [testCase.id, testCase.name, testCase.mode || 'manual', testCase.prompt || '', userId]);
-    await client.query('DELETE FROM test_case_steps WHERE case_id = $1', [testCase.id]);
-    for (const [index, step] of (testCase.steps || []).entries()) {
-      await client.query('INSERT INTO test_case_steps (case_id, step_order, action, selector, value) VALUES ($1, $2, $3, $4, $5)',
-        [testCase.id, index, step.action, step.selector || '', step.value || '']);
-    }
+    const result = await operation(client);
     await client.query('COMMIT');
-    return (await listCases(userId)).find((item) => item.id === testCase.id);
+    return result;
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
   } finally {
     client.release();
   }
+}
+
+/** 编辑器收到此异常时保留草稿，并提示用户先处理更新冲突。 */
+export class CaseVersionConflict extends Error {
+  constructor() {
+    super('用例已在其他页面更新，请刷新后再提交。');
+  }
+}
+
+/** 在调用方事务内保存用例和有序步骤，冲突 ID 不会修改其他归属的步骤。 */
+export async function writeCase(client, userId, testCase, caseVersion) {
+  if (caseVersion) {
+    // 版本比较和后续步骤写入使用同一锁，避免两个页面同时比较后覆盖对方。
+    const { rows: [current] } = await client.query(
+      'SELECT updated_at::text AS case_version FROM test_cases WHERE id = $1 AND owner_id = $2 FOR UPDATE',
+      [testCase.id, userId],
+    );
+    if (current?.case_version !== caseVersion) throw new CaseVersionConflict();
+  }
+  const { rows: [saved] } = await client.query(
+    `INSERT INTO test_cases (id, name, mode, prompt, owner_id) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, mode = EXCLUDED.mode, prompt = EXCLUDED.prompt,
+       updated_at = clock_timestamp()
+     WHERE test_cases.owner_id = EXCLUDED.owner_id RETURNING updated_at, updated_at::text AS case_version`,
+    [testCase.id, testCase.name, testCase.mode || 'manual', testCase.prompt || '', userId],
+  );
+  if (!saved) throw new Error('用例编号已使用，无法保存当前用例。');
+  await client.query('DELETE FROM test_case_steps WHERE case_id = $1', [testCase.id]);
+  for (const [index, step] of (testCase.steps || []).entries()) {
+    await client.query('INSERT INTO test_case_steps (case_id, step_order, action, selector, value) VALUES ($1, $2, $3, $4, $5)',
+      [testCase.id, index, step.action, step.selector || '', step.value || '']);
+  }
+  return { ...testCase, ...saved };
+}
+
+/** 单独保存时也复用原子写入，并返回本次保存对应的版本。 */
+export async function saveCase(userId, testCase, caseVersion) {
+  return withWorkbenchTransaction((client) => writeCase(client, userId, testCase, caseVersion));
 }
 
 /** 读取工作流及其有序用例引用。 */
