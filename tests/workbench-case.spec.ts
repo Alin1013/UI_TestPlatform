@@ -16,8 +16,13 @@ test('runs saved workbench cases in the requested composition order', async ({ p
   expect(testCases.length, '请先在用例工作台选择至少一个用例').toBeGreaterThan(0);
   expect(testCases.every(Boolean), '组合中的用例必须已保存').toBeTruthy();
 
-  // 单个用例失败仍尝试后续用例。总时限按用例数分配，避免短流程耗尽整批预算。
-  test.setTimeout(15000 + testCases.length * 60000);
+  // 语义用例会串行调用模型规划多个动作并执行最终断言，因此给每条语义用例分配 3 分钟。
+  // 手工用例仍按每条 1 分钟计入，同一工作流的组合时限保留 15 秒启动余量。
+  const timeout = testCases.reduce<number>(
+    (total, testCase) => total + (testCase.mode === 'semantic' ? 180_000 : 60_000),
+    15_000,
+  );
+  test.setTimeout(timeout);
   const failures: unknown[] = [];
 
   // 维持同一页面以支持前后用例共享状态，同时让 HTML 报告识别用例边界。
