@@ -822,7 +822,8 @@
         link.textContent=label;
         actions.append(link);
       }
-      const action=isLiveRun(run)?'cancel':run.status==='failed'&&run.cases.some(item=>item.status==='failed')?'retry':null;
+      // 已取消的任务可能在中止前已有失败结果，也可重跑这些失败项。
+      const action=isLiveRun(run)?'cancel':run.cases.some(item=>item.status==='failed')?'retry':null;
       if(action){
         const button=document.createElement('button');
         button.className='secondary-button';

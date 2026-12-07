@@ -75,7 +75,7 @@ function getModelInitConfig(model) {
 }
 
 /** 归档完整进程输出并通过 IPC 串行写入用例事件，确保结束状态晚于最后一个用例。 */
-function spawnPlaywright(directory, testCases, environment, model, runId, appendLog, signal) {
+function spawnPlaywright(directory, testCases, environment, { model, semanticError }, runId, appendLog, signal) {
   return new Promise((resolve, reject) => {
     const useProcessGroup = process.platform !== 'win32';
     const child = spawn(process.execPath, [cli, 'test', 'tests/workbench-case.spec.ts', '--project=workbench'], {
@@ -91,11 +91,14 @@ function spawnPlaywright(directory, testCases, environment, model, runId, append
         MIDSCENE_MODEL_BASE_URL: model?.gateway || '',
         OPENAI_API_KEY: model?.apiKey || '',
         MIDSCENE_MODEL_API_KEY: model?.apiKey || '',
-        MIDSCENE_MODEL_INIT_CONFIG_JSON: getModelInitConfig(model),
+        MIDSCENE_MODEL_INIT_CONFIG_JSON: model?.initConfig || '',
         MIDSCENE_MODEL_NAME: model?.name || '',
         MIDSCENE_MODEL_FAMILY: model?.family || '',
         MIDSCENE_DANGEROUSLY_PRINT_ALL_CONFIG: '',
         WORKBENCH_RUN_DIR: directory,
+        // Midscene 自己生成的诊断文件也随运行编号归档。
+        MIDSCENE_RUN_DIR: path.join(directory, 'midscene'),
+        WORKBENCH_SEMANTIC_ERROR: semanticError || '',
         PLAYWRIGHT_CASE_IDS: JSON.stringify(testCases.map((testCase) => testCase.id)),
         PLAYWRIGHT_CASES_JSON: '',
         PLAYWRIGHT_CASES_FILE: path.join(directory, 'input.json'),
@@ -165,14 +168,22 @@ export async function executeRun(runId, testCases, environment, signal) {
   try {
     await mkdir(directory, { recursive: true });
     log = await open(path.join(directory, 'run.log'), 'a', 0o600);
-    // 凭据在领取运行后才读取，不进入队列快照、用例文件或 API 响应。
-    const model = !failure && !signal.aborted && testCases.some((testCase) => testCase.mode === 'semantic')
-      ? await getRunModelConfig(runId, environment) : null;
-    if (model) failure = getRunModelError(model);
+    let model = null;
+    let semanticError = null;
+    // 领取运行后才读取凭据；模型配置失败只影响语义用例，手工步骤仍可运行。
+    if (!failure && !signal.aborted && testCases.some(({ mode }) => mode === 'semantic')) {
+      try {
+        const config = await getRunModelConfig(runId, environment);
+        semanticError = getRunModelError(config);
+        if (!semanticError) model = { ...config, initConfig: getModelInitConfig(config) };
+      } catch {
+        semanticError = '无法加载已保存的模型配置，请在运行设置中检查 API URL 和 API Key。';
+      }
+    }
     if (!failure && !signal.aborted) {
       // 大型工作流的步骤快照可能超过系统对环境变量长度的限制。
       await writeFile(path.join(directory, 'input.json'), JSON.stringify(testCases), { mode: 0o600 });
-      passed = await spawnPlaywright(directory, testCases, environment, model, runId, appendLog, signal);
+      passed = await spawnPlaywright(directory, testCases, environment, { model, semanticError }, runId, appendLog, signal);
       if (!passed && /status:\s*502\b|502 服务暂时不可用/.test(output)) {
         failure = 'Midscene 模型网关返回 HTTP 502（服务暂时不可用）。请检查网关上游状态后重试。';
       }

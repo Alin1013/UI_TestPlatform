@@ -136,7 +136,7 @@ export async function getRetrySnapshot(ownerId, runId) {
     `SELECT r.name, r.environment_snapshot AS environment,
        (SELECT jsonb_agg(c.case_snapshot ORDER BY c.position)
         FROM workbench_run_cases c WHERE c.run_id = r.id AND c.status = 'failed') AS cases
-     FROM workbench_runs r WHERE r.owner_id = $1 AND r.id = $2 AND r.status = 'failed'`, [ownerId, runId],
+     FROM workbench_runs r WHERE r.owner_id = $1 AND r.id = $2 AND r.status IN ('failed', 'cancelled')`, [ownerId, runId],
   );
   return run;
 }
